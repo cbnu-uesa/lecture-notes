@@ -1,0 +1,2706 @@
+<!doctype html>
+<!--
+  14주차 요약강의. 그림은 2~13주차 덱의 그림을 그대로 옮겼고(주석에 출처 덱과 id),
+  head 상수도 각 덱의 것을 IIFE 로 감싸 옮겼다 — 숫자가 원래 강의와 같게 나온다.
+  원본 덱의 상수를 고치면 이 덱도 다시 조립해야 같은 숫자가 된다.
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>14주차. 도시 및 지역경제학 요약강의</title>
+
+  <link rel="stylesheet" href="../../_shared/vendor/reveal/reset.css">
+  <link rel="stylesheet" href="../../_shared/vendor/reveal/reveal.css">
+  <link rel="stylesheet" href="../../_shared/theme/tokens.css">
+  <link rel="stylesheet" href="../../_shared/theme/cbnu.css">
+  <link rel="stylesheet" href="../../_shared/theme/components.css">
+  <link rel="stylesheet" href="../../_shared/theme/print.css">
+
+  <script src="../../_shared/js/charts.js"></script>
+  <script>
+  /* ── 02 덱 head 상수 ── */
+  (function () {
+
+  // ── 이 강의를 관통하는 두 벌의 숫자 ─────────────────────────
+  // 표와 그림을 각각 손으로 적으면 반드시 어긋난다. 여기 한 번만 적고
+  // 표 HTML 과 도형 좌표를 모두 이 값에서 만든다 (design.md §6.5).
+
+  // 표 3-1 · 그림 3-1 — 스티치와 스퀴즈의 생산성 [p.43]
+  window.ISLE = {
+    stitch:  { shoes: 12, milk: 2 },   // 시간당 산출량
+    squeeze: { shoes: 1,  milk: 1 },
+    // 기회비용은 산출량에서 유도한다 — 표에 따로 적지 않는다
+    oc(who, good) {
+      const p = this[who];
+      return good === 'shoes' ? p.milk / p.shoes : p.shoes / p.milk;
+    },
+  };
+
+  // 그림 3-2 · 3-3 — 공장 구두의 평균비용과 순가격 [p.49~51]
+  window.FACTORY = {
+    q: 10,            // 공장 노동자의 시간당 구두 산출량
+    wFarm: 1.00,      // 낙농 임금 = 노동의 기회비용 (갤런/시간)
+    wCity: 0.80,      // 도시 거주·통근에 대한 보상 (갤런/시간)
+    rent: 1.2,        // 자본 임대료 (갤런/시간)
+    t: 0.10,          // 왕복 1마일당 통행의 기회비용 (갤런)
+    cHome: 1.00,      // 가내생산 구두의 비용 (갤런)
+    // 유도값은 반올림해서 내보낸다. 1.8/10 은 0.18000000000000002 이라
+    // 그대로 두면 시장구역 반경이 6.999999999999999 로 인쇄된다.
+    r(v, n = 2)  { return Math.round(v * 10 ** n) / 10 ** n; },
+    get wage()   { return this.r(this.wFarm + this.wCity); },   // 1.80
+    get acLabor(){ return this.r(this.wage / this.q); },        // 0.18
+    get acCap()  { return this.r(this.rent / this.q); },        // 0.12
+    get price()  { return this.r(this.acLabor + this.acCap); }, // 0.30
+    get radius() { return this.r((this.cHome - this.price) / this.t, 3); }, // 7
+    net(x)       { return this.r(this.price + this.t * x); },
+  };
+
+
+  })();
+  /* ── 03 덱 head 상수 ── */
+  (function () {
+
+  // ── 이 강의를 관통하는 숫자 ────────────────────────────────
+  // 표 5-1·5-2 와 그림 5-1·5-2 는 같은 값에서 나온다 (design.md §6.5).
+  // 금전적 중량 = 물리적 중량 × 운송료. 이것만 적고 나머지는 유도한다.
+  window.WEIGHT = {
+    dist: 10,                                   // 생산요소 원산지 ~ 시장 거리(마일)
+    resource: {                                 // 표 5-1 자원-지향적 (야구방망이)
+      name: '자원−지향적', input: '목재', output: '야구방망이',
+      wIn: 5, tIn: 1, wOut: 1, tOut: 2,
+    },
+    market: {                                   // 표 5-2 시장-지향적 (음료수)
+      name: '시장−지향적', input: '설탕', output: '음료수',
+      wIn: 1, tIn: 2, wOut: 5, tOut: 2,
+    },
+    mIn(c)  { return c.wIn * c.tIn; },          // 생산요소의 금전적 중량
+    mOut(c) { return c.wOut * c.tOut; },        // 생산물의 금전적 중량
+    // x = 공장에서 생산물 시장까지의 거리
+    costIn(c, x)  { return this.mIn(c) * (this.dist - x); },
+    costOut(c, x) { return this.mOut(c) * x; },
+    total(c, x)   { return this.costIn(c, x) + this.costOut(c, x); },
+  };
+
+  // 그림 5-3 · 5-4 — 중위입지 [p.96~97]
+  window.MEDIAN = {
+    gap: 20,                                    // A·B·M·C 사이 간격(마일)
+    far: 100,                                   // C ~ D 거리(마일)
+    cities: [
+      { name: 'A', x: 0,   n: 2 },
+      { name: 'B', x: 20,  n: 8 },
+      { name: 'M', x: 40,  n: 1 },
+      { name: 'C', x: 60,  n: 1 },
+      { name: 'D', x: 160, n: 9, grown: 13 },   // 그림 5-4 에서 13개로 증가
+    ],
+  };
+
+  /* ── 아래는 05-소비자도시와중심지 에서 옮겨 온 상수 ── */
+  // ── 독점 → 복점 → 장기균형 [p.111~113] ──────────────────────
+  // 비용함수 하나에서 세 그림을 전부 유도한다 (design.md §6.5).
+  //   C(q) = k + cq,  ac(q) = k/q + c,  mc = c
+  //   수요 P = A − Bq  →  한계수입 MR = A − 2Bq (절편 같고 기울기 두 배)
+  // 진입이 잔여수요를 왼쪽으로 밀면 A 가 14 → 11 → 8 로 내려간다.
+  
+    /* ── 아래는 03-집적의경제 에서 옮겨 온 상수 ── */
+  // ── 이 강의를 관통하는 숫자 ────────────────────────────────
+  // 표와 그림을 따로 적으면 어긋난다. 여기 한 번만 적는다 (design.md §6.5).
+
+  // 그림 4-2 — 노동풀링 [p.63~65]
+  window.POOL = {
+    wage: 144,        // 고립된 기업의 임금
+    switchCost: 44,   // 전직비용
+    u(w) { return Math.sqrt(w); },              // 효용함수 u(w) = w^(1/2)
+    get lost()  { return this.wage - this.switchCost; },        // 100
+    get uHigh() { return this.u(this.wage); },                  // 12
+    get uLow()  { return this.u(this.lost); },                  // 10
+    get uExp()  { return (this.uHigh + this.uLow) / 2; },       // 11  (해고확률 50%)
+    get certEq(){ return Math.round(this.uExp ** 2); },         // 121 = 확실성 등가
+  };
+
+  // 그림 4-3 — 숙련매칭 [p.66~68]
+  window.MATCH = {
+    trainUnit: 30,                                  // 한 단위 기술격차를 없애는 훈련비용
+    m(n) { return 1 / (2 * (n - 1)); },             // 평균기술불일치
+    cost(n) { return this.trainUnit * this.m(n); }, // 노동자 1명당 훈련비용
+    workers(n) { return Array.from({ length: n }, (_, i) => i / (n - 1)); },
+    firms(n) { return Array.from({ length: n / 2 }, (_, i) => (2 * i + 1) / (2 * (n - 1)) * 2 / 2 + 0); },
+  };
+
+  // 그림 4-4 · 4-5 — 이윤과 군집규모 [p.72~73]
+  // 교재 그림의 x축 눈금은 1 · z^E · z* 뿐이고 숫자는 본문에만 나온다.
+  // a(1, π₁) 과 c(z*, π₁) 이 정확히 같은 높이여야 하므로 정점을 (1+z*)/2 에 둔다.
+  window.CLUSTER = {
+    zStar: 30, p1: 5, pE: 12,
+    get zE() { return (1 + this.zStar) / 2; },
+    get k()  { return (this.pE - this.p1) / (this.zE - 1) ** 2; },
+    profit(z) { return this.pE - this.k * (z - this.zE) ** 2; },
+  };
+
+  })();
+  /* ── 04 덱 head 상수 ── */
+  (function () {
+
+  // ── 도시효용곡선 [p.134~137] ───────────────────────────────
+  // 그림 7-1·7-2·7-3 은 같은 곡선이다. 함수 하나로 정의해 세 그림에서 함께 쓴다.
+  //   u(N) = a·ln(N+1) − N   → 정점은 N = a − 1. a = 5 이면 정점이 4백만명.
+  // 언덕이 좌우 비대칭이라 교재처럼 u(2) < u(6) < u(4) 가 자동으로 성립한다.
+// A = 8 일 때 수요곡선이 평균비용곡선에 **접한다** — 장기균형의 조건이다.
+  window.MC = {
+    k: 12, c: 2, B: 0.75,
+    ac(q) { return this.k / q + this.c; },
+    stage: [
+      { A: 14, name: '독점기업',   sub: 'd₁', pts: ['b', 'c', 'a'] },
+      { A: 11, name: '복점기업',   sub: 'd₂', pts: ['f', 'e', 'd'] },
+      { A: 8,  name: '사중복점기업', sub: 'd₄', pts: ['h', null, 'g'] },
+    ],
+    demand(A, q) { return A - this.B * q; },
+    mr(A, q)     { return A - 2 * this.B * q; },
+    qStar(A)     { return (A - this.c) / (2 * this.B); },   // MR = MC
+  };
+
+// ── 중심지이론의 예 [p.120~122] ─────────────────────────────
+  window.CPT = {
+    population: 48000, length: 48, density: 1000,
+    goods: [
+      { name: '의류',   need: 48000, count: 1 },
+      { name: '식료품', need: 12000, count: 4 },
+      { name: '이발',   need: 3000,  count: 16 },
+    ],
+    // 11개 도시: 큰 도시 1(의류1+식료품2+이발4) · 중간 2(식료품1+이발2) · 작은 8(이발1)
+    towns: [
+      { x: 4,  tier: 'small' }, { x: 8,  tier: 'mid' },   { x: 12, tier: 'small' },
+      { x: 16, tier: 'small' }, { x: 20, tier: 'small' }, { x: 24, tier: 'big' },
+      { x: 28, tier: 'small' }, { x: 32, tier: 'small' }, { x: 36, tier: 'small' },
+      { x: 40, tier: 'mid' },   { x: 44, tier: 'small' },
+    ],
+    // 높이 = 그 도시에 있는 상점·이발사의 수 (모형에서 유도한 값)
+    height: { big: 1 + 2 + 4, mid: 1 + 2, small: 1 },
+    // 위계가 형성되는 과정을 단계별로 그린다 — 1: 의류상점 2: +식료품점 3: +이발소(최종)
+    draw(sel, step) {
+      const F = Fig;
+      const X0 = 80, X1 = 640, Y = 196, HMAX = 152;
+      const px = (x) => X0 + (x / this.length) * (X1 - X0);
+      const maxH = this.height.big;
+      const parts = [
+        F.raw(`<path d="M${X0 - 20},${Y} L${X1 + 16},${Y}" stroke="var(--ink)" stroke-width="1" fill="none"/>`),
+        F.annot(X0 - 30, Y - 76, '인구밀도', { anchor: 'middle', size: 11 }),
+        F.annot((X0 + X1) / 2, Y + 38, '입지 (마일)', { anchor: 'middle', size: 12 }),
+      ];
+      const bars = step === 1
+        ? [{ x: 24, h: 1, op: 0.9, label: '의류 1', ltone: 'red' }]
+        : step === 2
+        ? [
+            { x: 24, h: 3, op: 0.9, label: '의류 1 · 식료품 2', ltone: 'red' },
+            { x: 8,  h: 1, op: 0.6, label: '식료품 1' },
+            { x: 40, h: 1, op: 0.6, label: '식료품 1' },
+          ]
+        : this.towns.map((t) => ({
+            x: t.x, h: this.height[t.tier],
+            op: t.tier === 'big' ? 0.9 : t.tier === 'mid' ? 0.6 : 0.32,
+            label: t.tier === 'big' ? '의류 1 · 식료품 2 · 이발 4' : t.tier === 'mid' ? '식료품 1 · 이발 2' : null,
+            ltone: t.tier === 'big' ? 'red' : undefined,
+          }));
+      for (const b of bars) {
+        const w = 20, hh = (b.h / maxH) * HMAX;
+        parts.push(F.raw(
+          `<rect x="${px(b.x) - w / 2}" y="${Y - hh}" width="${w}" height="${hh}" ` +
+          `fill="var(--brand-crimson)" fill-opacity="${b.op}" stroke="var(--brand-crimson)" stroke-width="1"/>`));
+        if (b.label) parts.push(F.annot(px(b.x), Y - hh - 8, b.label, { anchor: 'middle', size: 11, tone: b.ltone }));
+      }
+      [8, 24, 40].forEach((x) => parts.push(F.annot(px(x), Y + 17, String(x), { anchor: 'middle', size: 11 })));
+      F.draw(sel, { parts });
+    },
+  };
+
+  window.UTIL = {
+    a: 5,
+    u(N) { return this.a * Math.log(N + 1) - N; },
+    get peak() { return this.a - 1; },          // 4
+  };
+
+  // ── 도시규모의 차이 [p.139~140] ────────────────────────────
+  // 세 도시가 공통 효용 u* 를 서로 다른 규모에서 달성한다.
+  //   u_k(N) = P_k − g_k(N − M_k)²,  g_k 는 u_k(X_k) = u* 에서 유도한다.
+  window.SIZE = {
+    uStar: 3,
+    x0: 0.3,   // 세 곡선이 공유하는 왼쪽 시작점 (원본 그림 7-5, 세 곡선이 세로축 부근에서 모임)
+    city: [
+      // 세 곡선의 색은 서로 분명히 갈려야 한다 (design.md §3.3).
+      // i3 는 demand 와 같은 #1F5C8B 라 쓸 수 없다 — i1(초록)으로 간다.
+      // u0: x0 에서의 시작 높이. 파란 < 초록 < 검정 순으로 벌어진다.
+      // M·P 는 세 곡선이 서로 만나지 않도록 잡았다 — 어느 노동력에서나
+      // 검정 > 초록 > 파랑 이고 가장 좁은 자리에서도 0.27 만큼 떨어져 있다.
+      { tag: 's', name: '작은 도시',   M: 2.8, P: 3.2, X: 4,  variant: 'demand', u0: 0.4 },
+      { tag: 'm', name: '중간 도시',   M: 3.8, P: 4.2, X: 6,  variant: 'i1',     u0: 0.8 },
+      { tag: 'b', name: '큰 도시',     M: 6.0, P: 5.5, X: 12, variant: null,     u0: 1.6 },
+    ],
+    // 정점 오른쪽은 u* 를 지나는 기울기, 왼쪽은 x0 에서 u0 를 지나는 기울기 — 비대칭 포물선.
+    gRight(c) { return (c.P - this.uStar) / (c.X - c.M) ** 2; },
+    gLeft(c)  { return (c.P - c.u0) / (c.M - this.x0) ** 2; },
+    u(c, N) {
+      const g = N <= c.M ? this.gLeft(c) : this.gRight(c);
+      return c.P - g * (N - c.M) ** 2;
+    },
+  };
+
+  // ── 혁신과 지역 전체 효용 [p.143] ──────────────────────────
+  // 초기 곡선 u0 와 혁신 후 곡선 u1. 원본 그림 7-6 처럼 혁신은 곡선을 위로,
+  // 그리고 오른쪽으로(sx) 민다 — 두 곡선은 왼쪽 끝에서 거의 붙었다가
+  // 오른쪽으로 갈수록 벌어진다.
+  // 위로 미는 폭 sy 는 "새 균형에서 두 도시의 효용이 같다"는 조건
+  // u1(7) = u0(5) 에서 유도한다.
+  window.INNOV = {
+    M: 4, P: 3.6, g: 0.05, sx: 0.5,
+    N0: 6, Nshrink: 5, Ngrow: 7,
+    u0(N) { return this.P - this.g * (N - this.M) ** 2; },
+    get sy() {
+      return this.g * ((this.Ngrow - this.M - this.sx) ** 2 - (this.Nshrink - this.M) ** 2);
+    },
+    u1(N) { return this.P + this.sy - this.g * (N - this.M - this.sx) ** 2; },
+  };
+
+  })();
+  /* ── 05 덱 head 상수 ── */
+  (function () {
+
+  // ── 승수효과 [p.161] ────────────────────────────────────────
+  // 표 8-1 과 그림 8-3 은 같은 값에서 나온다 (design.md §6.5).
+  // 수출재 +12%, 지역재 +4% (탄력성 0.33) → 총 고용 600 → 632
+  window.MULT = {
+    base: { exportJobs: 100, localJobs: 500 },        // 천명
+    growth: { exportPct: 12, elasticity: 1 / 3 },
+    // 100 × 1.12 는 112.00000000000001 이 된다. 유도값은 반올림해 내보낸다
+    get newExport() { return Math.round(this.base.exportJobs * (1 + this.growth.exportPct / 100)); },
+    get newLocal()  { return Math.round(this.base.localJobs *
+                        (1 + this.growth.exportPct * this.growth.elasticity / 100)); },
+    get baseTotal() { return this.base.exportJobs + this.base.localJobs; },
+    get newTotal()  { return Math.round(this.newExport + this.newLocal); },
+    // 그림 8-3 — 수요곡선 세 개와 공급곡선. 교차점 d 는 관계식에서 구한다.
+    fig: {
+      wStar: 100, L0: 100, L1: 110, L2: 135, Ld: 126,
+      get wDd() { return 167.5 - 0.5 * this.Ld; },          // = 104.5
+      supply(L) { return this.wStar + ((this.wDd - this.wStar) / (this.Ld - this.L0)) * (L - this.L0); },
+      demand(shift, L) { return shift - 0.5 * L; },          // D′ 150 · D″ 155 · D‴ 167.5
+    },
+  };
+
+  // ── 수요 증가의 시장효과 [p.163] ───────────────────────────
+  // a(100,100) · b(130,100) · c(125,105) 에서 유도한 직선들
+  window.SHIFT = {
+    supply(L) { return 80 + 0.2 * L; },        // a(100,100), c(125,105)
+    d0(L) { return 200 - L; },                 // a
+    d1(L) { return 230 - L; },                 // b(130,100), c
+  };
+
+  // ── 환경정책과 고용 [p.168] ────────────────────────────────
+  // 초기 균형 a(100, 100). 오염세는 수요를 내리고 공급을 내린다(=우측이동).
+  // 두 이동의 크기에 따라 균형고용이 늘거나 준다.
+  window.ENV = {
+    s0(L) { return 60 + 0.4 * L; },   // a 에서 100
+    d0(L) { return 180 - 0.8 * L; },  // a 에서 100
+    panel: [
+      { tag: '위', ds: 16, dd: 8,  pt: 'b', note: '공급의 증가가 수요의 감소보다 크다 → 고용 증가' },
+      { tag: '아래', ds: 8, dd: 30, pt: 'c', note: '수요의 감소가 공급의 증가보다 크다 → 고용 감소' },
+    ],
+    cross(p) {                       // s0 − ds = d0 − dd
+      const L = (180 - p.dd - 60 + p.ds) / 1.2;
+      return [L, this.s0(L) - p.ds];
+    },
+  };
+
+  })();
+  /* ── 06 덱 head 상수 ── */
+  (function () {
+
+  // ── 제조업 입지 [p.201~204] ────────────────────────────────
+  // r(x) = (총 수입 − 운송비용(x) − 노동비용(x) − 중간재비용) / T
+  // Δr/Δx = (−f + c) / T
+  window.PLANT = {
+    revenue: 92, inter: 10, wage0: 40, c: 4, T: 1,
+    city: [
+      { tag: '마차 도시',  f: 10, marks: [1, 5] },   // 기울기 −6
+      { tag: '트럭 도시',  f: 1,  marks: [1, 5] },   // 기울기 +3
+    ],
+    transport(C, x) { return C.f * x; },
+    labor(x)        { return this.wage0 - this.c * x; },
+    total(C, x)     { return this.inter + this.labor(x) + this.transport(C, x); },
+    bid(C, x)       { return (this.revenue - this.total(C, x)) / this.T; },
+    slope(C)        { return (-C.f + this.c) / this.T; },
+  };
+
+  // ── 순환고속도로 도시 [p.205, 그림 10-5] (2026-10-06 다시 그림) ─────────
+  // 교재 그림은 수치 없는 모식도다. 앞 장의 PLANT 값(총수입 92 · 중간재 10 · 노동비 40 − 4x)을 쓰고
+  // 두 값만 가정했다: 고속도로까지 트럭 운송비 f = 3달러/km,
+  // 고속도로 바깥에서 노동비 감소 c′ = 0.5달러/km ("노동비용에 상대적으로 작은 효과", p.205).
+  //   항구 지대(트럭 도시) = 42 + 3x · 고속도로 지대 = 92 − 총비용
+  //   a = 두 지대선의 교점 (3, 51) · b = 고속도로 x″ = 4 에서 (4, 58) → r′ = 42 < r″ = 58
+  window.BELT = {
+    xh: 4, f: 3, cOut: 0.5,
+    labor(x)     { return x <= this.xh ? window.PLANT.labor(x) : window.PLANT.labor(this.xh) - this.cOut * (x - this.xh); },
+    transport(x) { return this.f * Math.abs(x - this.xh); },
+    total(x)     { return window.PLANT.inter + this.labor(x) + this.transport(x); },
+    bid(x)       { return window.PLANT.revenue - this.total(x); },
+    port(x)      { return window.PLANT.bid(window.PLANT.city[1], x); },
+    get a()      { let lo = 0, hi = this.xh; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; (this.bid(m) - this.port(m) < 0) ? (lo = m) : (hi = m); } return lo; },
+  };
+
+  // ── 사무 정보교환 통행거리 [11장 p.215, 그림 11-1] ─────────
+  // 직선상 1블록 간격의 다섯 기업. 기업 i 의 총 통행거리는 나머지까지의 거리합이다.
+  //   A(0)=10 · B(1)=7 · C(2)=6 · D(3)=7 · E(4)=10  ← 교재가 인쇄한 값과 일치한다
+  window.OFFICE = {
+    names: ['A', 'B', 'C', 'D', 'E'],
+    travel(i) { let s = 0; for (let j = 0; j < 5; j++) s += Math.abs(i - j); return s; },
+    // 그림 11-2 — 총비용은 증가하는 비율로 오르고, 지불용의는 총수입에서 그것을 뺀 것
+    TR: 100, TC0: 20, k: 2.2,
+    tc(x)  { return this.TC0 + this.k * x * x; },
+    wtp(x) { return this.TR - this.tc(x); },
+  };
+
+  // ── 건물높이 [11장 p.222~230, 그림 11-5·11-6·11-7·11-10] ───
+  // 교재가 인쇄한 네 값에서 이윤함수를 역산했다 (design.md §6.5).
+  //   h*=50 에서 mb=mc · 이윤 90백만 · 80층에서 70백만 · 0층에서 0
+  //   → mb(h) − mc(h) = 4.030556 − 0.106444h + 0.00051667h²
+  // 이 차이를 지키는 한 갈라내는 방법은 여럿이다. 한계비용은 증가하는 비율로
+  // 오르게(p.223), 한계편익은 얕은 U 자가 되게(p.222 승강기) 갈랐다.
+  window.TOWER = {
+    hStar: 50, hTall: 80, prize: 20,
+    d0: 4.030556, d1: -0.106444, d2: 0.00051667,   // mb − mc
+    mc(h) { return 0.6 + 0.02 * h + 0.00055 * h * h; },
+    mb(h) { return this.mc(h) + this.gap(h); },
+    gap(h) { return this.d0 + this.d1 * h + this.d2 * h * h; },
+    // 0 층부터 h 층까지 쌓은 경제적 이윤 = 두 곡선 사이의 면적
+    profit(h) { return this.d0 * h + (this.d1 * h * h) / 2 + (this.d2 * h * h * h) / 3; },
+    // 한계편익이 dp 만큼 올라갔을 때의 새 균형높이 (그림 11-7)
+    hUp(dp) {
+      const a = this.d2, b = this.d1, c = this.d0 + dp;
+      return (-b - Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+    },
+  };
+
+  // ── 등량곡선과 생산요소 대체 [11장 p.226~228, 그림 11-8·11-9] ─
+  // 등량곡선 k·L = 1200. 접선의 기울기는 −k/L 이므로 R/p_k 가 그대로 나온다.
+  //   s(60, 20) · m(30, 40) · t(20, 60) — k‴ 는 k′ 의 3배 (교재 p.227)
+  window.ISOQ = {
+    K: 1200,
+    pt: [
+      { tag: 's', L: 60, k: 20, note: '먼 입지',     tone: null },
+      { tag: 'm', L: 30, k: 40, note: '중간',         tone: null },
+      { tag: 't', L: 20, k: 60, note: '접근성이 큰 입지', tone: 'blue' },
+    ],
+    cap(L) { return this.K / L; },
+    slope(P) { return P.k / P.L; },       // = R / p_k
+  };
+
+  // ── 소비자선택 [12장 p.243~257, 그림 12-1·12-2·12-3·12-9·12-10·12-11] ─
+  // CES, 대체탄력성 3.  U = (α h^⅔ + (1−α) g^⅔)^{3/2},  A = (1−α)/α = ∛9 / 6
+  //   g = I / (1 + 24/p²),   h = g · 24/p³
+  // 교재가 인쇄한 값이 모두 재현된다.
+  //   x=10 → I = w − t·x = 1500,  p*=6 → h*=100 · g*=900        (그림 12-1)
+  //   x=6  → I = 1700,  p′=8 예산선이 점 a(100,900)를 정확히 지남 (그림 12-2)
+  //   내쉬균형 p** = 9.0 → h**=43 · g**=1311                      (그림 12-3)
+  // p**=9 는 교재가 그림 12-4 에서 든 값(6 → 8 → 9)과 정확히 같다.
+  // 탄력성을 1(콥−더글러스)로 두면 g 가 가격과 무관해져 점 b 와 c 가 겹치고,
+  // 2 로 두면 갈라지긴 하나 8px 밖에 떨어지지 않아 이동이 보이지 않았다.
+  window.CHOICE = {
+    A: Math.cbrt(9) / 6, w: 2000, t: 50,
+    get al() { return 1 / (1 + this.A); },
+    I(x)     { return this.w - this.t * x; },
+    g(I, p)  { return I / (1 + 24 / (p * p)); },
+    h(I, p)  { return (this.g(I, p) * 24) / (p * p * p); },
+    U(h, g)  {
+      const v = this.al * Math.pow(h, 2 / 3) + (1 - this.al) * Math.pow(g, 2 / 3);
+      return Math.pow(v, 1.5);
+    },
+    // 무차별곡선 — U^{2/3} = α h^{2/3} + (1−α) g^{2/3} 를 g 에 대해 푼다
+    ic(U0, x0, x1, n = 48) {
+      const r = Math.pow(U0, 2 / 3), o = [];
+      for (let i = 0; i <= n; i++) {
+        const h = x0 + ((x1 - x0) * i) / n;
+        const t = (r - this.al * Math.pow(h, 2 / 3)) / (1 - this.al);
+        if (t > 0) o.push([h, Math.pow(t, 1.5)]);
+      }
+      return o;
+    },
+    // 소득이 I 로 바뀌었을 때 효용 U0 를 되돌리는 가격 (내쉬균형). 이분법.
+    pBack(U0, I) {
+      let lo = 0.5, hi = 80;
+      for (let i = 0; i < 70; i++) {
+        const m = (lo + hi) / 2;
+        if (this.U(this.h(I, m), this.g(I, m)) > U0) lo = m; else hi = m;
+      }
+      return (lo + hi) / 2;
+    },
+  };
+
+  // ── 범죄·대기의 질 [12장 p.254~257, 그림 12-9·12-10·12-11] ─
+  // 같은 효용함수를 쓰되 축에 숫자를 인쇄하지 않는다 (교재도 인쇄하지 않는다).
+  // 교재가 인쇄한 것은 기대비용 r·L = 0.005 × 8,000달러 = 40달러 하나뿐이다.
+  // 40달러가 눈에 보이도록 소득의 눈금을 잡았다 — 교재 그림도 과장되어 있다.
+  window.RISK = {
+    r: 0.005, L: 8000, w: 340,
+    cost()   { return this.r * this.L; },          // = 40
+    net()    { return this.w - this.cost(); },     // = 300
+    p0: 6,
+  };
+
+  // ── 좁은 폭의 치수선 — 바깥에서 안쪽을 가리키는 두 화살표와 양 끝 파선 (범죄·대기 그림) ──
+  Fig.gapMark = (F, x, yTop, yBot, len = 14) => [
+    F.raw(`<path class="guide" d="M${x - 6},${yTop} L${F.BOX.x0},${yTop} M${x - 6},${yBot} L${F.BOX.x0},${yBot}"/>`),
+    F.arrow(x, yTop - len, x, yTop), F.arrow(x, yBot + len, x, yBot),
+  ];
+
+  // ── 주택-가격곡선 [12장 p.247~248, 그림 12-4·12-5] ──────────
+  // 교재가 인쇄한 세 점 (6,9)·(10,6)·(14,5)를 정확히 지나는 볼록 곡선을 풀었다.
+  //   p(x) = 4.5 + 23.3823·e^(−0.274653x)
+  // 직선은 통근비용 변화만 반영한 것 — 점 a 를 지나고 1km 당 0.5달러 기울기다.
+  //   x=6 → 8달러(점 c) · x=14 → 4달러(점 e). 곡선과의 차이가 소비자 대체다.
+  window.HOUSE = {
+    a: 4.5, b: 23.3823, c: 0.274653,
+    x0: 6, xa: 10, x1: 14,
+    p(x)    { return this.a + this.b * Math.exp(-this.c * x); },
+    line(x) { return 6 - 0.5 * (x - this.xa); },
+  };
+
+  // ── 주택생산 [12장 p.259~262, 그림 12-12 ~ 12-15] ───────────
+  // 고정된 토지 위의 주택생산은 체감하는 보수 아래 있다 → 한계비용이 우상향한다.
+  // 한계편익은 그 부지의 주택가격이라 수평이다.
+  window.HPROD = {
+    c0: 1, c1: 0.008, c2: 0.00004,
+    price: [
+      { tag: "p(x′)", p: 5, dot: 'a' },
+      { tag: 'p(x″)', p: 7, dot: 'b' },
+    ],
+    mc(H)    { return this.c0 + this.c1 * H + this.c2 * H * H; },
+    // mc(H) = p 를 H 에 대해 푼다 → p=7 에서 H = 300
+    Hstar(p) {
+      return (-this.c1 + Math.sqrt(this.c1 * this.c1 - 4 * this.c2 * (this.c0 - p)))
+             / (2 * this.c2);
+    },
+  };
+
+  // ── 세계 도시들의 건설밀도 [12장 p.265, 그림 12-17] ─────────
+  window.BUILT = [
+    ['베를린', 36], ['뉴욕', 40], ['자카르타', 51], ['런던', 62],
+    ['파리', 85], ['바르셀로나', 160], ['모스크바', 169], ['상하이', 303],
+  ];
+
+  })();
+  /* ── 06 덱 head 상수 ── */
+  (function () {
+
+  // ── 리카르도의 차액지대 — 비옥도 세 판 (2026-10-06, 이성원 강의노트 p.151 을 다시 그림) ──
+  // 한계비용을 아래로 볼록한 포물선으로 두고 적분해 총비용을 만든다 (design.md §6.5).
+  //   mc(q) = m0 + k(q − q0)²            ← q0 에서 가장 낮다
+  //   tc(q) = F + m0·q + k[(q − q0)³ + q0³]/3   ← 원점에서 가파르게 올라 q0 에서 평평해지는 3차 곡선
+  //   ac(q) = tc(q)/q                    ← U 자. mc 는 언제나 ac 의 최저점을 지난다
+  // 교재 수치는 지킨다: 가격 p* = 11 에서 mc(q*) = p*, ac(q*) = ac*
+  //   높은 비옥도 q* = 100, ac* = 6 → 지대 500 · 중간 비옥도 q* = 90, ac* = 8 → 지대 270 (p.198)
+  // q0·m0 를 정하면 k 는 mc(q*) = p* 에서, F 는 ac(q*) = ac* 에서 나온다.
+  // 0 ≤ q ≤ 150 에서 tc_h < tc_m < tc_l 이다. 세로축 절편 F = 145 · 240 · 341 로 h → m → l 차례로 거의 같은 간격으로 높다
+  // (2026-10-07 교수 요청. 그 전에는 m0 = 4 · 6 이라 F = 145 · 150 · 298 로 h·m 이 붙어 있었다).
+  // tc 의 모양은 mc 가 정한다 (tc 의 기울기 = mc). 원점 쪽 굴곡은 그림의 세로 눈금(TCMAX)을 좁혀 보이게 한다.
+  // 낮은 비옥도는 교재에 수치가 없어 "ac 의 최저점(≈ 11.98)이 p* 보다 높은 땅"이 되게 정했다.
+  window.RICARDO = {
+    price: 11,
+    land: [
+      { tag: 'h', name: '기름진 토지', sub: '높은 비옥도', q: 100, ac: 6,  q0: 45, m0: 2 },
+      { tag: 'm', name: '중간 수준 토지', sub: '중간 비옥도', q: 90,  ac: 8,  q0: 45, m0: 2.5 },
+      { tag: 'l', name: '황폐한 토지', sub: '낮은 비옥도', q: 80,  ac: 12, q0: 45, m0: 5 },
+    ],
+    k(L)      { return (this.price - L.m0) / Math.pow(L.q - L.q0, 2); },
+    vc(L, q)  { return L.m0 * q + this.k(L) * (Math.pow(q - L.q0, 3) + Math.pow(L.q0, 3)) / 3; },
+    F(L)      { return L.ac * L.q - this.vc(L, L.q); },
+    tc(L, q)  { return this.F(L) + this.vc(L, q); },
+    mc(L, q)  { return L.m0 + this.k(L) * Math.pow(q - L.q0, 2); },
+    ac(L, q)  { return this.tc(L, q) / q; },
+    acMin(L)  { let best = [1, Infinity]; for (let q = 1; q <= 200; q += 0.05) { const v = this.ac(L, q); if (v < best[1]) best = [q, v]; } return best; },
+  };
+
+  // ── 지대의 자본화 [이성원 강의노트(2019) p.158] ─────────────────
+  // V = Σ R/(1+r)^t = R/r. 예시는 앞 장의 R = 300달러, r = 5%.
+  window.CAPZ = {
+    R: 300, r: 0.05,
+    pv(t) { return this.R / Math.pow(1 + this.r, t); },
+    get V() { return this.R / this.r; },
+  };
+
+  })();
+  /* ── 07 덱 head 상수 ── */
+  (function () {
+
+  // ── 13장 통근 유형과 대중교통 [p.274, p.285] ────────────────
+  // 교재 그림 13-1·13-2 에 인쇄된 값을 그대로 둔다. 막대 높이가 여기서 나온다.
+  window.DIST13 = {
+    commute: [
+      { home: '중심 도시', work: '중심 도시', y1960: 0.45, y2000: 0.15 },
+      { home: '중심 도시', work: '교외지역', y1960: 0.06, y2000: 0.07 },
+      { home: '교외지역', work: '중심 도시', y1960: 0.16, y2000: 0.15 },
+      { home: '교외지역', work: '교외지역', y1960: 0.34, y2000: 0.62 },
+    ],
+    // 표 13-1 가장 큰 25개 대도시지역 중 다섯 (km) [p.275]
+    median: [
+      { city: '뉴욕', work: 20, home: 25 },
+      { city: '시카고', work: 30, home: 36 },
+      { city: '샌프란시스코', work: 19, home: 25 },
+      { city: '볼티모어', work: 21, home: 23 },
+      { city: '포틀랜드', work: 12, home: 15 },
+    ],
+    // 표 13-3 헥타르당 25개 이상 지역의 일자리 비중 [p.277]
+    center: [
+      { city: '보스턴', v: 0.614 },
+      { city: '로스앤젤레스', v: 0.551 },
+      { city: '시카고', v: 0.344 },
+      { city: '포틀랜드', v: 0.339 },
+      { city: '애틀란타', v: 0.239 },
+    ],
+    transit: [
+      { label: '평균 밀도\n(헥타르당 사람수)', atl: 6, bcn: 171 },
+      { label: '최대 거리\n(킬로미터)', atl: 138, bcn: 37 },
+    ],
+  };
+
+
+  // ── 14장 일반균형 [p.296~299, 그림 14-3·14-4·14-5] ──────────
+  // 교재가 인쇄한 교차점에서 역산한 직선 지불용의지대곡선이다.
+  //   초기 2·6 → 전차 14 → 균형 4·12
+  // 노동수요·공급 120,000 명도 면적 × 밀도로 계산되어 나온다.
+  window.CITY = {
+    agri: 10, width: 10, densB: 6000, densR: 3000,
+    c0(x) { return 90 - 20 * x; },     // 초기 상업 (2 에서 50)
+    r0(x) { return 70 - 10 * x; },     // 초기 주거 (2 에서 50 · 6 에서 10)
+    r1(x) { return 66 - 4 * x; },      // 전차 주거 (14 에서 10)
+    r2(x) { return 58 - 4 * x; },      // 균형 주거 (12 에서 10)
+    // 28쪽 왼쪽 그림의 곡선판 (2026-10-13). 직선과 같은 교차점을 지나는 지수곡선이다.
+    //   주거 rr: (2, 50) · (6, 10) 을 지남 → b = ln5 / 4
+    //   상업 cc: (2, 50) 을 지나고 x = 0 에서 150 → b = ln3 / 2. 2km 에서 기울기 −27.5 로 주거(−20.1)보다 가파르다
+    rr(x) { return 50 * Math.sqrt(5) * Math.exp(-(Math.log(5) / 4) * x); },
+    cc(x) { return 150 * Math.exp(-(Math.log(3) / 2) * x); },
+    // 15·16쪽 (2026-10-13). 전차 주거 r1c 는 a(2km) 까지 rr 과 같고, 거기서 꺾여 (14, 10) 을 지난다.
+    // 임금 하락은 단위 토지당 같은 금액이라 두 곡선이 평행 이동한다:
+    //   주거 rr2c = r1c − δ (e = 12km 에서 농업 10) · 상업 cc2c = cc + δc (d = 4km 에서 주거와 만남)
+    r1c(x)  { return x <= 2 ? window.CITY.rr(x) : 50 * Math.exp(-(Math.log(5) / 12) * (x - 2)); },
+    rr2c(x) { const C = window.CITY; return C.r1c(x) - (C.r1c(12) - C.agri); },
+    cc2c(x) { const C = window.CITY; return C.cc(x) + (C.rr2c(4) - C.cc(4)); },
+    c2(x) { return 122 - 20 * x; },    // 균형 상업 (4 에서 42)
+    labor(km) { return (km * this.width * this.densB) / 1000; },   // 천명
+    house(km) { return (km * this.width * this.densR) / 1000; },
+  };
+
+  // ── 14장 그림 14-6 전차와 토지임대료 [p.299~300] — 숫자 없는 모식도 ────
+  // 원래(o)·새(n) 곡선. 교재 서술의 순서 x₁ < x₂ < x₃ 와 세 구간의 증감이 지켜지게 골랐다.
+  //   x₁ = 새 상업 × 새 주거 ≈ 2.8 · x₂ = 새 주거 × 원래 주거 ≈ 4.1 · x₃ = 새 주거 × 농업 ≈ 9
+  //   x₁ 앞: 새 상업 > 원래 (오름) · x₁~x₂: 새 주거·새 상업 < 원래 주거 (내림) · x₂~x₃: 오름
+  window.RENT14 = {
+    agri: 8,
+    oc(x) { return 80 * Math.exp(-0.6 * x); },
+    or(x) { return 40 * Math.exp(-0.25 * x); },
+    nr(x) { return 23.6 * Math.exp(-0.12 * x); },
+    nc(x) { return window.RENT14.oc(x) + 2.0; },   // 함수만 떼어 넘기므로 this 를 쓰지 않는다
+    cross(f, g, lo = 0.01, hi = 12) { for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; (f(m) - g(m)) * (f(lo) - g(lo)) > 0 ? (lo = m) : (hi = m); } return (lo + hi) / 2; },
+  };
+
+  // ── 13장 교외화와 확산 [p.280·283] — 합친 장의 막대 높이 ─────
+  window.SPRAWL = {
+    within3: [0.88, 0.24],   // 중심지 3마일 안 거주 비중, 1880 · 1963
+    land: [739, 1167],       // 가구당 토지(평방미터), 중심 도시 · 교외
+  };
+
+
+  // ── 단일도심 도시의 입찰지대곡선 [이성원 강의노트 p.165·167·168] — 2026-10-07 6강에서 옮겨 왔다.
+  // 7강 교재 그림의 window.MONO 와 이름이 겹쳐 MONO_LEE 로 바꿨다 ────────────
+  // 모식도다. 곡선은 R(x) = A·e^(−bx) 꼴로 두고 경계는 교점에서 구한다 (design.md §6.5).
+  //   상업 Rc = 43e^(−0.983x) · 주거 R1 = 24e^(−0.40x) · 농업 Ra = 5
+  //   모든 곡선이 세로축(x = 0)에서 눈금 안(YMAX = 45)에 닿는다 (2026-10-06 교수 요청)
+  //   통근비 감소 후 주거 R2 = 18e^(−0.28x) — R1 을 Xb = 2.4 에서 시계방향으로 돈 곡선
+  //   상업 지대 하락(점선) Rc′ = 38e^(−0.983x)
+  //   → X1 = 1.00 · X1** = 1.06 · X1* = 1.24 · Xb = 2.40 · X2 = 3.92 · X2* = 4.58
+  window.MONO_LEE = {
+    ra: 5, YMAX: 45, XMAX: 5.5,
+    rc(x)  { return 43 * Math.exp(-0.983 * x); },
+    rc2(x) { return 38 * Math.exp(-0.983 * x); },
+    // 제조업 Rm = 32.7e^(−0.594x) — 상업과 0.7 에서, 주거와 1.6 에서 만나도록 둔 모식도 (2026-10-13)
+    rm(x)  { return 32.7 * Math.exp(-0.594 * x); },
+    r1(x)  { return 24 * Math.exp(-0.40 * x); },
+    r2(x)  { return 18 * Math.exp(-0.28 * x); },
+    cross(f, g, lo = 0.01, hi = 8) { for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; (f(m) - g(m)) * (f(lo) - g(lo)) > 0 ? (lo = m) : (hi = m); } return (lo + hi) / 2; },
+    // p.167·168 그림 — second 가 참이면 상업 지대 하락(점선)과 X1** 를 더한다
+    drawClosed(sel, second) {
+      const M = this, F = Fig.withBox({ x0: 46, y0: 316, x1: 410, y1: 24 });   // 2026-10-13 위아래로 늘림
+      const S = F.scale({ x: [0, M.XMAX], y: [0, M.YMAX] });
+      const from = (f) => { let x = 0; while (f(x) > M.YMAX) x += 0.01; return x; };
+      const samp = (f, a, b) => { const o = []; for (let i = 0; i <= 80; i++) { const x = a + ((b - a) * i) / 80; o.push([x, f(x)]); } return S.curve(o); };
+      const ra = () => M.ra;
+      const X1 = M.cross(M.rc, M.r1), X1s = M.cross(M.rc, M.r2), Xb = M.cross(M.r1, M.r2, 0.5, 5);
+      const X2 = M.cross(M.r1, ra), X2s = M.cross(M.r2, ra), X1ss = M.cross(M.rc2, M.r2);
+      const tick = (x, t, row) => [
+        Fig.raw(`<path class="guide" d="M${S.x(x)},${S.y(0)} L${S.x(x)},${S.y(M.YMAX * 0.92)}"/>`),
+        F.annot(S.x(x), S.y(0) + 15 + row * 14, t, { size: 10.5, anchor: 'middle' }),
+      ];
+      const parts = [
+        F.curve(samp(M.rc, from(M.rc), 3), { variant: 'supply' }),
+        F.curve(samp(M.r1, 0, M.XMAX), { variant: 'demand' }),
+        F.curve(samp(M.r2, 0, M.XMAX), { variant: 'i2' }),
+        F.line(...S.p([0, M.ra]), ...S.p([M.XMAX, M.ra]), { variant: 'i1' }),
+        F.annot(S.x(0) + 6, S.y(M.rc(0)) + 2, 'Rc', { size: 11, tone: 'red' }),
+        F.annot(S.x(1.6), S.y(M.r1(1.6)) - 6, 'R1', { size: 11, tone: 'blue' }),
+        F.annot(S.x(1.6), S.y(M.r2(1.6)) + 14, 'R2', { size: 11, tone: 'orange' }),
+        F.annot(S.x(M.XMAX), S.y(M.ra) - 6, 'Ra', { size: 11, anchor: 'end' }),
+        ...tick(X1, 'X1', 0), ...tick(X1s, 'X1*', 1), ...tick(Xb, 'Xb', 0), ...tick(X2, 'X2', 0), ...tick(X2s, 'X2*', 1),
+        F.arrow(S.x(X2) + 3, S.y(M.ra) + 14, S.x(X2s) - 3, S.y(M.ra) + 14, {}),
+      ];
+      if (second) {
+        parts.push(F.curve(samp(M.rc2, from(M.rc2), 3), { variant: 'supply', dash: '5 4' }));
+        parts.push(...tick(X1ss, 'X1**', 2));
+      }
+      parts.push(F.annot(S.x(M.XMAX / 2), S.y(0) + 58, '도시 중심으로부터의 거리', { size: 11, anchor: 'middle' }));
+      F.draw(sel, { axes: { y: '입찰지대' }, parts, check: false });
+    },
+  };
+
+
+  })();
+  /* ── 09 덱 head 상수 ── */
+  (function () {
+
+  // ── 재정적 용도지역제 [p.341~342, 그림 16-1] ────────────────
+  // 직사각형의 넓이(세율 × 주택가치)가 곧 세액이다. 교재의 네 값이 전부 여기서 나온다.
+  //   혼합 자치시 2% → L 2,000 · H 4,000 (평균 3,000)
+  //   갈라서면 L 3% → 3,000 · H 1.5% → 3,000
+  // ── 15장 차별 지수 (2026-10-13 7주차에서 옮겨 옴) [p.313~314, 그림 15-1·15-2] ──────────────
+  window.SEG = {
+    mix: [
+      { k: '아시아인', v: [49, 9, 19, 22] },
+      { k: '히스패닉', v: [35, 11, 46, 7] },
+      { k: '흑인',     v: [35, 45, 15, 4] },
+      { k: '백인',     v: [75, 8, 11, 5] },
+    ],
+    dis: [
+      { k: '모든\n대도시지역', a: 73, b: 59 },
+      { k: '5% 미만의\n흑인',  a: 67, b: 40 },
+      { k: '5−10%의\n흑인',    a: 72, b: 54 },
+      { k: '10−20%의\n흑인',   a: 77, b: 63 },
+      { k: '20% 초과의\n흑인', a: 70, b: 59 },
+    ],
+    // 표 15−1 낮은-소득 가구(국가 빈곤수준 미만)의 비유사성 지수, 2010
+    low: [{ k: '거대 대도시', lo: 27, hi: 47 }, { k: '모든 대도시', lo: 17, hi: 49 }],
+    // 표 15−2 같은 소득층이 다수인 인구조사구역에 사는 가구의 비중(%). 지수가 아니다
+    share: [{ k: '낮은-소득', y1980: 23, y2010: 28 }, { k: '높은-소득', y1980: 9, y2010: 18 }],
+    other2010: { hisp: 45, asian: 41 },      // p.313 본문
+  };
+
+  // ── 비유사성 지수 예시 [p.309~310 의 두 극값] ─────────────────
+  // 같은 도시 인구(유형 a 10 · b 40)를 다섯 이웃에 다르게 나눈다. D 는 공식에서 계산한다.
+  window.DIS = {
+    even:  [[2, 8], [2, 8], [2, 8], [2, 8], [2, 8]],
+    apart: [[10, 0], [0, 10], [0, 10], [0, 10], [0, 10]],
+    index(nb) {
+      const A = nb.reduce((s, [a]) => s + a, 0), B = nb.reduce((s, [, b]) => s + b, 0);
+      return Math.round(100 * 0.5 * nb.reduce((s, [a, b]) => s + Math.abs(a / A - b / B), 0));
+    },
+  };
+
+  // ── 15장 입찰가격 할증금 [p.322~327, 그림 15-6·15-7·15-9] ───
+  // 교재가 인쇄한 것은 두 값뿐이다 — 서부의 파란색이 7명일 때 30달러와 21달러.
+  // 곡선은 점 i(6명, 0달러)에서 출발해 체감적으로 오르므로 √ 꼴로 맞춘다.
+  //   prem(7,b)=30 · prem(7,g)=21 · 부지가 2단위면 단위당 15달러(점 h)
+  window.NBHD = {
+    K: { b: 30, g: 21 },
+    prem(x, t) { return this.K[t] * Math.sqrt(Math.max(0, x - 6)); },
+    // 그림 15−8(p.325)은 스캔이 없다. 본문이 적은 조건만 따른다 — 점 m(서부 파란색 9명)에서
+    // 두 곡선이 만나고, 그 왼쪽에서는 파란색이, 오른쪽에서는 녹색이 높다(자기−교정적).
+    // 두 곡선 모두 오른다(서부가 파래질수록 두 유형 다 더 냄). 파란색을 (x−6)^0.25 꼴로 두면
+    // x−6 = 3 에서 녹색 21√(x−6) 과 만나고, 그 앞에서는 위, 뒤에서는 아래에 있다.
+    //   mix(9) = 21·3^0.25·3^0.25 = 21√3 = prem(9,'g')
+    mix(x) { return 21 * Math.pow(3, 0.25) * Math.pow(Math.max(0, x - 6), 0.25); },
+  };
+
+  window.ZONE = {
+    cost: 3000,
+    mixed: { rate: 0.02, v: [100, 200] },
+    split: [{ rate: 0.03, v: 100 }, { rate: 0.015, v: 200 }],
+    tax(rate, vThousand) { return rate * vThousand * 1000; },
+  };
+
+  // ── 건축허가제한 [p.346~347, 그림 16-3] ─────────────────────
+  // 교재가 인쇄한 네 값(260·200·170·120)과 두 수량(100·160)에서 두 직선을 역산했다.
+  //   공급 s(h) = 120 + 0.5h  (160 에서 200 · 100 에서 170)
+  //   수요 d(h) = 360 − h     (160 에서 200 · 100 에서 260)
+  window.PERMIT = {
+    cap: 100, hStar: 160,
+    s(h) { return 120 + 0.5 * h; },
+    d(h) { return 360 - h; },
+  };
+
+  // ── 개발세 [p.347~348, 그림 16-4] ───────────────────────────
+  // 교재는 20,000달러 세금이 소비자에게 3/5(12), 지주에게 2/5(8) 전가된다고 적는다.
+  // 선형 곡선에서 소비자 몫은 d/(s+d) 이므로 d = 1.5s 여야 한다. s=1, d=1.5 로 잡았다.
+  //   가격 200 → 212 · 한계비용 200 → 192
+  window.DEVTAX = {
+    tax: 20, s: 1, d: 1.5, hStar: 40, pStar: 200,
+    get a() { return this.pStar - this.s * this.hStar; },
+    get b() { return this.pStar + this.d * this.hStar; },
+    sup(h, t = 0) { return this.a + t + this.s * h; },
+    dem(h)        { return this.b - this.d * h; },
+    hNew()        { return (this.b - this.a - this.tax) / (this.s + this.d); },
+  };
+
+  // ── 성장경계와 토지시장 [p.349~350, 그림 16-6] ──────────────
+  // 초기 도시 입찰지대는 12마일에서 농업용과 만난다. 경계는 8마일이다.
+  window.BID16 = {
+    agri: 10, edge: 12, bound: 8,
+    bid(x, k) { return this.agri + k * Math.pow(Math.max(0, this.edge - x), 1.8); },
+    k0: 0.35, k1: 0.55,
+  };
+
+  // ── 규제 할증금 [p.351~352, 표 16-2 · 그림 16-7] ────────────
+  window.REG = {
+    muni: [
+      { k: '시애틀', idx: 2.39, p: 305939 },
+      { k: '샌프란시스코', idx: 1.96, p: 250896 },
+      { k: '애틀란타', idx: 0.70, p: 89606 },
+      { k: '댈러스', idx: -0.14, p: -17921 },
+      { k: '시카고', idx: -1.15, p: -147209 },
+    ],
+    metro: [
+      { k: '애틀란타', v: 5120 }, { k: '보스턴', v: 197132 }, { k: '시카고', v: 7680 },
+      { k: '댈러스', v: -44803 }, { k: '샌프란시스코', v: 115207 }, { k: '시애틀', v: 129288 },
+    ],
+  };
+
+  // ── 성장경계의 일반균형 [p.352~353, 그림 16-8] ──────────────
+  // 경계(x₃=9)가 주거영토를 줄여 임금이 오르고, 잉여의 원칙으로
+  // 상업용 곡선은 내려가고 주거용 곡선은 올라간다.
+  window.GE16 = {
+    agri: 10, bound: 9,
+    c0(x) { return 100 - 20 * x; },
+    r0(x) { return 64 - 4.5 * x; },      // 12 에서 농업용과 만난다 (x₂)
+    c1(x) { return this.c0(x) - 14; },
+    r1(x) { return this.r0(x) + 6; },
+  };
+
+  // ── 성장경계의 도시 간 효과 [p.354~355, 그림 16-9] ──────────
+  // 두 도시 각 5백만명에서 출발한다. 컨트롤시티가 4백만으로 줄면 다른 도시가 6백만이 된다.
+  // 교재 그림처럼 곡선은 0 근처에서 가파르게 오르고 정점은 4백만보다 조금 왼쪽(3.4백만)에 둔다.
+  // 두 도시는 이미 지나치게 크므로 4·5·6 이 모두 내리막 쪽이다: u′ = u0(4) > u* = u0(5) > u** = u0(6)
+  // 컨트롤시티 곡선은 u1(4) = u** 가 되도록 내린다 → 점 d 가 점 c 와 같은 높이가 된다
+  window.UTIL16 = {
+    k: 80, M: 3.4,
+    u0(N) { return this.k * N * Math.exp(-N / this.M); },
+    get drop() { return this.u0(4) - this.u0(6); },
+    u1(N) { return this.u0(N) - this.drop; },
+  };
+
+  // ── 2026-2학기 중간고사 풀이 (2026-10-27) ──────────────────────
+  // 시험지(private/…중간고사(문제지).hwpx)의 식을 그대로 옮긴다. 풀이의 숫자는 전부 여기서 나온다.
+  window.MIDX = {
+    lab: {                                   // 3번: L 천명, w 달러
+      s(L) { return 80 + 0.2 * L; }, d0(L) { return 200 - L; }, d1(L) { return 230 - L; },
+      dExport: 10,                           // 수출재 노동수요 증가(천명)
+    },
+    bid: {                                   // 4번: x km, 달러/헥타르
+      o(x) { return 600 - 100 * x; }, m(x) { return 360 - 40 * x; },
+      h(x) { return 240 - 20 * x; }, h1(x) { return 240 - 16 * x; }, agri: 40,
+    },
+    house: {                                 // 5번: 단위당 6달러 · 100단위 · km당 50달러 · 10km → 6km
+      p0: 6, H0: 100, t: 50, x0: 10, x1: 6,
+      // 그림용 개념 모형: CES 효용 U = (H^ρ + k·G^ρ)^(1/ρ). 원래 묶음 E(100, G0) 에서 한계대체율이 6 이 되도록
+      // k 를 정하고, ρ 는 교재의 예처럼 6km 의 균형가격 P* 가 9달러가 되도록 맞췄다 (U = H·G 면 8.17달러라
+      // 8달러 예산선과 겹쳐 보이지 않는다)
+      G0: 600, rho: 0.711,
+      get k() { return Math.pow(this.H0 / this.G0, this.rho - 1) / this.p0; },
+      U(H, G) { return Math.pow(Math.pow(H, this.rho) + this.k * Math.pow(G, this.rho), 1 / this.rho); },
+      icG(H, U) { return Math.pow((Math.pow(U, this.rho) - Math.pow(H, this.rho)) / this.k, 1 / this.rho); },
+      best(p, I) {                           // 예산선 위 최적점: 한계대체율 = p
+        const q = Math.pow(p * this.k, 1 / (this.rho - 1)), H = I / (p + 1 / q);
+        return [H, I - p * H];
+      },
+    },
+    // 6번 개념도: 언덕 모양 효용곡선 u = P − g(N − M)²
+    city: {
+      cap:  { P: 100, M: 6, g: 2 },          // 수도권
+      cap1: { P: 108, M: 8, g: 2 },          // 기반시설 투자 뒤 수도권
+      loc:  { P: 80,  M: 3, g: 4 },          // 지방 도시
+      u(c, N) { return c.P - c.g * (N - c.M) ** 2; },
+      now: { cap: 7, loc: 2 },
+    },
+  };
+
+  })();
+  /* ── 10 덱 head 상수 ── */
+  (function () {
+
+  // ── 여과 점화식 [p.363, 수치 예] ────────────────────────────
+  window.FILTER = {
+    H0: 100, L0: 200, neu: 18, f: 0.10, r: 0.06,
+    Ht() { return this.H0 * (1 - this.f) + this.neu; },          // 108
+    Lt() { return this.L0 * (1 - this.r) + this.f * this.H0; },  // 198
+  };
+
+  // ── 하부시장의 공급 [p.365~367, 그림 17-2·17-3·17-4] ─────────
+  // 신규(또는 하향 여과) 공급과 남아 있는 공급은 기울기 m 이 같은 평행선이다.
+  // 교재가 인쇄한 수량 qN · qR 에서 나머지를 유도한다.
+  //   p′ = pr + m·qR · p₀ = p′ − m·qN · 굴절점 수량 = qR − qN
+  //   시장공급은 두 직선의 수평합이다: q = (p − p₀)/m + (p − pr)/m
+  window.SUP = {
+    make(m, pr, qN, qR) {
+      const pp = pr + m * qR, p0 = pp - m * qN;
+      return {
+        m, pr, qN, qR, pp, p0, qk: qR - qN, qM: qN + qR,
+        top: (q) => p0 + m * q,
+        rem: (q) => pr + m * q,
+        mkt: (q) => (m * q + p0 + pr) / 2,
+      };
+    },
+    get hi() { return this.make(1, 25, 15, 40); },     // 15 · 40 · 55
+    get lo() { return this.make(1.2, 22, 10, 26); },   // 10 · 26 · 36
+  };
+
+  // ── 소비자선택 [p.370~376, 그림 17-6·17-7·17-9] ─────────────
+  // 교재의 네 점을 모두 지나도록 무차별곡선을 쌍곡선 g = g₀ + d²/(h − h₀) 로 푼다.
+  //   ① u′ 은 점 c(440, 800)에서 예산선(기울기 −1)에 접한다 → g₀ = 800 − d, h₀ = 440 − d
+  //   ② u′ 은 점 b(660, 700)를 지난다 → 22000 − 120d = 0 → d = 550/3
+  //   ③ u 는 u′ 을 (−40, −200) 옮긴 것으로, 점 a(400, 600)에서 예산선에 접하고 u′ 과 만나지 않는다
+  window.HOUSE17 = {
+    income: 1000, voucher: 240, d: 550 / 3,
+    a: [400, 600], b: [660, 700], c: [440, 800], m: [350, 890],
+    g1(h) { return 800 - this.d + (this.d * this.d) / (h - 440 + this.d); },
+    g0(h) { return this.g1(h + 40) - 200; },
+    ic(fn, x0, x1, yMax, n = 160) {
+      const o = [];
+      for (let i = 0; i <= n; i++) {
+        const h = x0 + ((x1 - x0) * i) / n, g = fn.call(this, h);
+        if (g <= yMax) o.push([h, g]);
+      }
+      return o;
+    },
+    // 가로·세로 눈금 간격이 같은 정사각형 좌표. 그래야 예산선이 45도로 보인다
+    draw(sel, voucher) {
+      const H = this, F = Fig.withBox({ x0: 62, y0: 318, x1: 362, y1: 18 });
+      const S = F.scale({ x: [0, 1300], y: [0, 1300] });
+      const I0 = H.income, I1 = I0 + H.voucher, Y = 1290;
+      const x1 = voucher ? H.m[0] : 0;
+      const u0 = S.curve(H.ic(H.g0, 256, 1180, Y)), u1 = S.curve(H.ic(H.g1, 300, 1180, Y));
+      const parts = [
+        F.curve(u0, { variant: 'cap' }),
+        F.annot(S.x(1180) + 5, S.y(H.g0(1180)) + 4, 'u', { size: 12 }),
+        F.curve(u1),
+        F.annot(S.x(1180) + 5, S.y(H.g1(1180)) + 4, 'u′', { size: 12 }),
+        F.line(S.x(0), S.y(I0), S.x(I0), S.y(0), { variant: 'i1' }),
+        F.annot(S.x(600) - 6, S.y(I0 - 600) + 15, '예산', { anchor: 'end', size: 11 }),
+        F.line(S.x(x1), S.y(I1 - x1), S.x(I1), S.y(0), { variant: 'demand' }),
+        F.annot(S.x(920) + 6, S.y(I1 - 920) + 2, '예산 + 240달러', { size: 11, tone: 'blue' }),
+        F.annot(F.BOX.x0 - 8, S.y(I0) + 4, '1,000', { anchor: 'end', size: 10 }),
+      ];
+      if (voucher) {
+        parts.push(F.guide(...S.p(H.m), { only: 'x' }));
+        parts.push(F.annot(S.x(H.m[0]) + 7, F.BOX.y0 + 17, '350', { anchor: 'end', size: 11 }));
+        parts.push(F.dot(...S.p(H.m), { label: 'm', lx: -14, ly: -6 }));
+        parts.push(F.guide(...S.p(H.c), { ytick: '800' }));
+        parts.push(F.annot(S.x(H.c[0]) - 7, F.BOX.y0 + 17, '440', { size: 11 }));
+        // 두 예산선 사이의 세로 거리가 곧 바우처 240달러다
+        const hx = 540, gm = I0 - hx + H.voucher / 2;
+        parts.push(F.arrow(S.x(hx), S.y(gm), S.x(hx), S.y(I1 - hx) + 2));
+        parts.push(F.arrow(S.x(hx), S.y(gm), S.x(hx), S.y(I0 - hx) - 2));
+        parts.push(F.annot(S.x(hx) + 5, S.y(gm) + 4, '$240', { size: 11 }));
+      } else {
+        parts.push(F.annot(F.BOX.x0 - 8, S.y(I1) + 4, '1,240', { anchor: 'end', size: 10 }));
+        parts.push(F.guide(...S.p(H.c), { xtick: '440', ytick: '800' }));
+        parts.push(F.guide(...S.p(H.b), { xtick: '660', ytick: '700' }));
+      }
+      parts.push(F.dot(...S.p(H.a), { label: 'a', lx: -13, ly: 13 }));
+      parts.push(F.dot(...S.p(H.c), { label: 'c', lx: 7, ly: -7 }));
+      parts.push(F.dot(...S.p(H.b), { label: 'b', lx: 7, ly: -7 }));
+      F.draw(sel, { axes: { x: voucher ? '주택서비스 수량' : '주택', y: '모든 다른 재화($)' }, parts });
+    },
+  };
+
+  // ── 주택담보대출 지원 [p.380~381, 그림 17-13] ───────────────
+  window.MORT = {
+    rate: 0.28,                       // 한계세율
+    get mpc() { return 1 - this.rate; },   // 0.72
+    msc: 1,
+  };
+
+  })();
+  /* ── 11 덱 head 상수 ── */
+  (function () {
+
+  // ── 혼잡 [18장 p.394~397, 그림 18-1·18-2·18-3] ──────────────
+  // 비용곡선은 v₀ 를 넘으면 기울기가 점점 커지는 지수형이다 (차가 늘수록 감속이 가팔라짐).
+  //   pc = 3 + A(e^{k u} − 1) · sc = 3 + B(e^{j u} − 1),  u = v − v₀
+  // 교재가 인쇄한 네 값을 지나도록 k·A·j·B 를 풀었다 (v₀=100 · v^E=200 · v*=250).
+  //   pc(200)=4.00 · pc(250)=4.80 · sc(200)=6.40 · sc(250)=9.00
+  // 볼록하려면 v* − v^E 가 v^E − v₀ 의 0.76배보다 작아야 한다 (4.80−4.00 < 4.00−3.00 이므로).
+  // 수요는 sc 와 200 에서, pc 와 250 에서 만난다 → 효율적 혼잡세 = sc(200) − pc(200) = 2.40.
+  // 로이스(수요 5.50)의 사회적 비용은 이 곡선에서 7.77 로, 교재 7.70 과 0.07 차이다.
+  window.CONG = {
+    v0: 100, vE: 200, vStar: 250, base: 3.00, slope: 0.032,
+    pc(v) { const u = Math.max(0, v - this.v0); return this.base + 1.106395 * (Math.exp(0.006439 * u) - 1); },
+    sc(v) { const u = Math.max(0, v - this.v0); return this.base + 4.320550 * (Math.exp(0.005805 * u) - 1); },
+    dem(v) { return this.sc(this.vE) - this.slope * (v - this.vE); },
+    get tax() { return this.sc(this.vE) - this.pc(this.vE); },     // 2.40
+  };
+
+  // ── 혼잡세 도시 [18장 p.400, 그림 18-6] ─────────────────────
+  // 혼잡세 이후 곡선 = 이전 곡선 + g(N). g 는 양수이고 N 과 함께 커진다 —
+  // 교재: 수직 이동은 노동력이 작을 때 작고 클 때 크다. 그래서 두 곡선은 만나지 않고
+  // 이후 곡선의 정점이 오른쪽(5 → 5.5)으로 간다.
+  //   u* = u0(6) = 98 · u** = u0(5) = u1(7) = 100 · u″ = u1(6) = 104
+  window.CONGCITY = {
+    u0(N) { return 100 - 2 * (N - 5) ** 2; },
+    u1(N) { return this.u0(N) + 2 * N - 6; },
+  };
+
+  // ── 도시별 혼잡세 [18장 p.402, 그림 18-8] ───────────────────
+  window.TOLLS = [
+    { k: '워싱턴 DC', peak: 0.21, off: 0.02 },
+    { k: '로스앤젤레스', peak: 0.26, off: 0.03 },
+    { k: '런던', peak: 1.23, off: 0.49 },
+  ];
+
+  // ── 휘발유세 [18장 p.407, 그림 18-11] ───────────────────────
+  // 수요·공급 탄력성이 같으면 세금의 절반이 소비자에게 전가된다.
+  //   s = e_S/(e_S − e_D) = 1/(1 − (−1)) = 1/2
+  // 교재가 인쇄한 4.00 → 4.16 과 4.32 가 그대로 나온다.
+  window.GAS = {
+    tax: 0.32, gStar: 400, pStar: 4.00,
+    sup(g, t = 0) { return 2.0 + t + 0.005 * g; },
+    dem(g)        { return 6.0 - 0.005 * g; },
+    gNew()        { return (6.0 - 2.0 - this.tax) / 0.01; },
+  };
+
+  // ── 교통사고 [18장 p.409~410, 표 18-1 · 그림 18-12] ─────────
+  // 0.140 은 사적 비용과 외부 비용을 합한 평균 사고비용이다. 한계 사적 비용의 값은
+  // 교재에 없으므로 그림은 p*·p** 로만 적고, 두 선의 간격만 교재 값 0.061 을 쓴다.
+  window.ACC = {
+    items: [['사망 또는 부상', 0.103], ['생산성 손실', 0.013], ['의료비', 0.008],
+            ['재산 손해', 0.007], ['법률, 경찰, 소방', 0.004], ['보험 행정', 0.003],
+            ['교통 지연', 0.002]],
+    total: 0.140, ext: 0.061,
+    mpc: 0.12,
+    get msc() { return this.mpc + this.ext; },
+    mStar: 100,
+    dem(m) { return this.mpc + 0.0012 * (this.mStar - m); },
+    get mE() { return this.mStar - this.ext / 0.0012; },
+  };
+
+  // ── 급행차선 [18장 p.404~405, 그림 18-9 · 18-10] ────────────
+  // 18-9: 통행비용은 v₀ 까지 c₀ 로 평평하다. 통행료 = 수요가 v₀ 에서 갖는 높이 − c₀.
+  // 18-10: 일반 차선 수요가 급행차선으로 옮긴 만큼(v′ − v‴) 왼쪽으로 간다.
+  //   교점은 Fig.cross 로 구한다 → v′ − v″ 가 v′ − v‴ 보다 작게 나온다 (잠재수요)
+  window.LANE = {
+    v0: 100, c0: 3,
+    cost(v) { const u = Math.max(0, v - this.v0); return this.c0 + 0.25 * (Math.exp(0.045 * u) - 1); },   // 지수형
+    hi(v) { return 8.6 - 0.03 * (v - 20); },   // 수요: 고 — v₀ 에서 c″ = 6.20
+    lo(v) { return 6.8 - 0.03 * (v - 20); },   // 수요: 저 — v₀ 에서 c′ = 4.40
+    d1(v) { return 10.5 - 0.03 * v; },         // 일반 차선, 이동 전
+    shift: 40,
+  };
+
+  // ── 속도와 위험보상 [18장 p.411~412, 그림 18-13] ────────────
+  // 한계편익은 6달러로 평평하다. 기대사고비용은 속도와 함께 "증가하는 비율로" 커지므로
+  // 한계비용은 지수형이다. 두 곡선이 6 을 43 · 46 에서 지나게 두었고,
+  // 에어백 곡선의 증가율(0.18)이 초기(0.26)보다 낮아 그림 구간(40~50)에서 늘 아래에 있다.
+  window.SPEED = {
+    mb: 6,
+    mc0(s) { return 6 * Math.exp(0.26 * (s - 43)); },
+    mc1(s) { return 6 * Math.exp(0.18 * (s - 46)); },
+  };
+
+  // ── 대중교통 비용 [19장 p.429~430, 그림 19-4·19-5] ──────────
+  // 규모의 경제 — 평균비용과 한계비용이 둘 다 우하향하고 한계비용이 아래에 있다.
+  //   ac(R) = 2 + 40/√R,  mc(R) = 2 + 20/√R
+  // 효율적 승객수 Rᴱ 는 수요 = 한계비용, 예산균형 R′ 은 수요 = 평균비용에서 나온다.
+  window.TRANSIT = {
+    ac(R) { return 2 + 40 / Math.sqrt(R); },
+    mc(R) { return 2 + 20 / Math.sqrt(R); },
+    dem(R) { return 12 - 0.05 * R; },
+  };
+
+  // ── 수단선택 [19장 p.422~425, 그림 19-1·19-2 · 표 19-1] ─────
+  // 표의 여섯 값이 전부 시간 × 단가에서 나온다.
+  //   도보·대기 분당 $0.40 · 차량 내 분당 $0.20
+  window.MODE = {
+    wWalk: 0.40, wRide: 0.20,
+    row: [
+      { k: '자동차', money: 6, walk: 0, ride: 80 },
+      { k: '버스',   money: 3, walk: 20, ride: 90 },
+      { k: '철도',   money: 3, walk: 45, ride: 60 },
+    ],
+    walkCost(r, w = this.wWalk) { return r.walk * w; },
+    rideCost(r, w = this.wRide) { return r.ride * w; },
+    total(r)    { return r.money + this.walkCost(r) + this.rideCost(r); },
+    // 그림 19-3 — 교재 숫자가 아래 두 규칙에서 그대로 나온다
+    //   인구밀도 증가: 대중교통의 시간비용 절반 → 버스 16 · 철도 18 (자동차 22 그대로)
+    //   임금 감소(분당 $0.10): 도보·대기 0.10 · 차량 내 0.05 → 10.00 · 9.50 · 10.50
+    dense(r) { const t = this.walkCost(r) + this.rideCost(r); return r.money + (r.k === '자동차' ? t : t / 2); },
+    poor(r)  { return r.money + this.walkCost(r, 0.10) + this.rideCost(r, 0.05); },
+    share: [['버스', 3207], ['지하철 혹은 고가열차', 1886], ['철도', 658], ['전차', 73]],
+    // 표 19-2 — 열은 버스 · 철도다
+    elas: [['첨두 수요', -0.40, -0.24], ['비첨두', -0.80, -0.48], ['전체', -0.50, -0.30]],
+  };
+
+  // ── 장기 평균비용 [19장 p.432~433, 그림 19-6] ────────────────
+  // 전형적인 미국 도시. 승용차와 도로는 수평, 버스는 시간당 6천명에서 그 아래로 내려가고
+  // 철도와 지선버스는 10천명 부근에서 내려가며, 전 구간에서 버스보다 위에 있다.
+  //   bus(6) = 8 = car · rail(10) = 8 = car
+  window.LAC = {
+    car: 8,
+    bus(q) { return 5.2 + 16.8 / q; },
+    rail(q) { return 5.9 + 21 / q; },
+  };
+
+  })();
+  /* ── 12 덱 head 상수 ── */
+  (function () {
+
+  // ── 지방공공재 [20장 p.450~455, 그림 20-1~20-4] ─────────────────
+  // 교재가 인쇄한 값을 모두 지나게 했다.
+  //   6에이커: mb₁ 20 · mb₂ 28 · mb₃ 40 (MSB 88)   15에이커: 12 · 18 · 30 (MSB 60)
+  //   세금 20 과 만나는 곳: mb₁ 6 · mb₂ 12 · mb₃ 22
+  // mb₂ 의 세 점(28→20→18)과 mb₃ 의 세 점(40→30→20)은 한 직선 위에 있지 않다.
+  // 그래서 mb₁ 만 직선이고 mb₂ 는 볼록(c + A·e^{−kx}), mb₃ 는 완만한 오목(2차식)이다.
+  // mb₂ 는 x < 0.6 에서 mb₃ 위로 올라가므로 곡선은 x = 1.5 부터 그린다 (1.5~23 에서 mb₁ < mb₂ < mb₃).
+  // MSB 는 세 곡선의 수직합으로 계산한다 — 효율점 e 가 15 에 오는 것은 결과이지 입력이 아니다.
+  window.PARK = (function () {
+    const u = (-1 + Math.sqrt(17)) / 2, k = Math.log(u) / 3;           // e^{3k}(e^{3k}+1) = 4
+    const A2 = 2 / (Math.exp(-12 * k) * (1 - Math.exp(-3 * k))), c2 = 20 - A2 * Math.exp(-12 * k);
+    const a3 = (-10 / 7 + 10 / 9) / 16;
+    const P = {
+      mc: 60, tax: 20, xs: 1.5, xe: 23,
+      mb1: (x) => 20 - (8 / 9) * (x - 6),
+      mb2: (x) => c2 + A2 * Math.exp(-k * x),
+      mb3: (x) => 40 - (10 / 9) * (x - 6) + a3 * (x - 6) * (x - 15),
+    };
+    P.msb = (x) => P.mb1(x) + P.mb2(x) + P.mb3(x);
+    // 그림 20-3: 히람의 한계편익이 up 만큼 오르면 효율 수준이 18 이 된다 → up = 60 − MSB(18) ≈ 8.0
+    P.up = P.mc - P.msb(18);
+    P.mb3up = (x) => P.mb3(x) + P.up;
+    P.msbUp = (x) => P.msb(x) + P.up;
+    return P;
+  })();
+
+  // ── 대표민주주의 [20장 p.457~459, 그림 20-5] ─────────────────────
+  // 1~11달러에 10명씩. 더 가까운 후보에게 투표하고, 거리가 같으면 반씩 나눈다.
+  //   (3, 9) → 55 : 55 · (6, 9) → 70 : 40 · (6, 6) → 55 : 55  — 교재 숫자와 같다
+  window.VOTE = {
+    panels: [[3, 9], [6, 9], [6, 6]],
+    share(v, [p, b]) {
+      const dp = Math.abs(v - p), db = Math.abs(v - b);
+      return dp < db ? 1 : db < dp ? 0 : 0.5;     // 페니의 몫
+    },
+    tally(pb) {
+      let P = 0;
+      for (let v = 1; v <= 11; v++) P += 10 * this.share(v, pb);
+      return [P, 110 - P];
+    },
+  };
+
+  // ── 지방정부 수입 [21장 p.468, 그림 21-1] ───────────────────────
+  window.REVENUE = [['정부 간 교부금', 33], ['부과금 및 공공요금', 29], ['재산세', 27],
+                    ['판매세', 6], ['소득세', 2], ['기타', 3]];
+
+  // ── 우리나라 지방정부 수입 [교수 요청, 2026-11-17] ─────────────
+  // 행정안전부 발표(2025. 3. 11.) 2025년 지방자치단체 당초예산, 순계 326조 원, 단위 조 원.
+  // 지방세·세외수입·지방교부세·국고보조금은 시정일보, 보전수입 등·지방채는 경향신문·뉴시안 보도.
+  // 여섯 항목 합 326.1 (반올림 차이). 비율은 이 합으로 나눈다.
+  window.KREV = [['지방세', 115.1, 'own'], ['국고보조금', 89.2, 'tr'], ['지방교부세', 61.7, 'tr'],
+                 ['세외수입', 30.6, 'own'], ['보전수입 등', 23.6, 'etc'], ['지방채', 5.9, 'etc']];
+
+  // ── 재산세 [21장 p.470~476, 그림 21-2~21-5] ─────────────────────
+  //   토지: 공급 600 부지 수직 · 수요가 세금 200 만큼 아래로 → 1,000 → 800
+  //   건축물(부분균형): 공급 4,000 수평 → 4,800 · 수요 기울기 −4 → 600 → 400채
+  //   건축물(일반균형): 수익곡선 r(K) = 4,000 − 4(K − 600) 이 두 도시에 같다. 과세 도시는 −800.
+  //     자본 1,200 이 고정이므로 r(K) − 800 = r(1,200 − K) → K = 500 · 수익 3,600 · 비과세 도시 700
+  //   토지임대료는 두 도시의 주택임대료가 같아지게 움직인다 → 600 · 1,400 · 주택임대료 5,000
+  window.PROP = {
+    lot: 600, land0: 1000, landTax: 200,
+    landD(q) { return this.land0 - 1.6 * (q - this.lot); },
+    house0: 600, ret0: 4000, bldTax: 800,
+    houseD(q) { return this.ret0 - 4 * (q - this.house0); },
+    ret(K) { return this.ret0 - 4 * (K - this.house0); },
+    totalK: 1200,
+    get Kt() {   // 과세 도시의 자본 — 두 도시 수익이 같아지는 곳 (이분법)
+      let a = 0, b = this.totalK;
+      const f = (K) => (this.ret(K) - this.bldTax) - this.ret(this.totalK - K);
+      for (let i = 0; i < 60; i++) { const m = (a + b) / 2; (f(a) * f(m) <= 0) ? (b = m) : (a = m); }
+      return Math.round((a + b) / 2);
+    },
+    get r1() { return this.ret(this.totalK - this.Kt); },              // 3,600
+    get rent() { return this.ret0 + this.land0; },                      // 5,000
+    get landT() { return this.rent - this.r1 - this.bldTax; },          // 600
+    get landN() { return this.rent - this.r1; },                        // 1,400
+  };
+
+  // ── 티부모형과 재산세 [21장 p.478~479, 그림 21-6] ────────────────
+  window.TIEB = { cost: 3000, lo: 100, hi: 200 };   // 주택가치 단위: 천 달러
+
+  // ── 정부 간 교부금 [21장 p.484~489, 그림 21-7·21-8·21-9] ────────
+  // 무차별곡선은 (x − x₀)(y − y₀) = k 꼴의 직각쌍곡선이다. 접점 조건에서 k·y₀ 를 풀었다.
+  //   접점 (x, y) 에서 기울기 −(y − y₀)/(x − x₀) = 예산선 기울기
+  //   21-7·21-8: x₀ = −25 · i(25,50) 기울기 −1 → y₀ 0, k 2,500 · f(30,65) 기울기 −1 → y₀ 10, k 3,025
+  //              g(40,55) 기울기 −0.5 → y₀ 22.5, k 2,112.5
+  //   21-9:      x₀ = 100 · i(210,260) 기울기 −0.22 → y₀ 235.8, k 2,662 · m(170,300) 기울기 −1 → y₀ 230, k 4,900
+  // 같은 그림의 두 곡선은 그림 구간에서 만나지 않는다 (높은 쪽이 언제나 위).
+  const IC = (x, y, slope, x0, y0) => ({ x0, y0, k: (x - x0) * (y - y0), slope,
+    f(t) { return this.y0 + this.k / (t - this.x0); } });
+  window.GRANT = {
+    budget: 75, grant: 20,
+    i: [25, 50], f: [30, 65], g: [40, 55],
+    ic0: IC(25, 50, 1, -25, 50 - 1 * 50),
+    icF: IC(30, 65, 1, -25, 65 - 1 * 55),
+    icG: IC(40, 55, 0.5, -25, 55 - 0.5 * 65),
+    W: { i: [210, 260], g: [140, 330], m: [170, 300], p0: 0.22,
+         icI: IC(210, 260, 0.22, 100, 260 - 0.22 * 110),
+         icM: IC(170, 300, 1, 100, 300 - 1 * 70) },
+  };
+
+  })();
+  /* ── 13 덱 head 상수 ── */
+  (function () {
+
+  // ── 공용 도우미 ────────────────────────────────────────────
+  // 함수 f 를 [a, b] 에서 촘촘히 뽑은 데이터 좌표 (스플라인과 at() 이 어긋나지 않게 41점)
+  window.SAMPLE = (f, a, b, n = 40) => { const o = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; o.push([x, f(x)]); } return o; };
+  // 표시용 반올림 + 천 단위 쉼표 (0.1 + 0.2 같은 꼬리를 화면에 찍지 않는다)
+  window.FMT = (v, d = 0) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // 픽셀 x → 데이터 x (Fig.cross 가 준 교점을 눈금 이름표로 바꿀 때)
+  window.INVX = (F, xr, px) => xr[0] + ((px - F.BOX.x0) / (F.BOX.x1 - F.BOX.x0)) * (xr[1] - xr[0]);
+
+  // 세로 막대 (인쇄된 숫자가 있는 실측 막대에만 쓴다 — check: false)
+  //   o: { x0, x1, y0, h, max, cats, series: [{ vals, fill | fills }], bw, size, ticks }
+  window.VBARS = function (o) {
+    const n = o.cats.length, k = o.series.length, gw = (o.x1 - o.x0) / n;
+    const bw = Math.min(o.bw || 30, (gw - 8) / k), sy = (v) => o.y0 - (v / o.max) * o.h, sz = o.size || 10;
+    let s = '';
+    (o.ticks || []).forEach((v) => {
+      s += `<path class="guide" d="M${o.x0},${sy(v)} L${o.x1},${sy(v)}"/>`;
+      s += `<text class="tick" x="${o.x0 - 6}" y="${sy(v) + 4}" text-anchor="end">${v}</text>`;
+    });
+    o.cats.forEach((c, i) => {
+      const cx = o.x0 + gw * (i + 0.5);
+      o.series.forEach((se, j) => {
+        const v = se.vals[i], x = cx - (k * bw) / 2 + j * bw, fill = se.fills ? se.fills[i] : se.fill;
+        s += `<rect x="${x + 1}" y="${sy(v)}" width="${bw - 2}" height="${o.y0 - sy(v)}" fill="${fill}"/>`;
+        s += `<text class="annot" x="${x + bw / 2}" y="${sy(v) - 4}" text-anchor="middle" style="font-size:${sz}px">${o.fmt ? o.fmt(v) : v}</text>`;
+      });
+      s += `<text class="annot" x="${cx}" y="${o.y0 + 15}" text-anchor="middle" style="font-size:${sz}px">${c}</text>`;
+    });
+    s += `<path class="axis" d="M${o.x0},${o.y0 - o.h - 6} L${o.x0},${o.y0} L${o.x1 + 4},${o.y0}"/>`;
+    return s;
+  };
+
+  // ── 효율적인 학급규모 [22장 p.504, 그림 22-2] ─────────────────
+  // 교재에 숫자가 없다. 한계편익은 우하향·볼록, 한계비용은 원점에서 오르는 볼록 곡선이다.
+  //   mb(T) = 1.5 + 12/T,  mc(T) = 0.08 T²
+  //   교사 4명: mb 4.50 > mc 1.28 · 5명: mb 3.90 > mc 2.00 → 교점 T* ≈ 6.48 (S* ≈ 15.4명)
+  // 그래서 교재 본문처럼 4 → 5 로 늘리는 것이 효율적이고 T* 는 5 보다 오른쪽에 온다.
+  window.CLASS = {
+    mb(T) { return 1.5 + 12 / T; },
+    mc(T) { return 0.08 * T * T; },
+  };
+
+  // ── 기금교부금에 대한 반응 [22장 p.512, 그림 22-4 · 표 22-4] ───
+  // 중위투표자의 효용 u = x^α (y − y₀)^{1−α} (x 교육, y 여타 재화, 예산 x + y = M).
+  // 최적 교육지출 x = α(M − y₀) 이므로 교부금 1,000 중 교육으로 가는 몫이 α 다.
+  // 교재: 1,000 교부금 → 교육 +600 · 여타 재화 +400 → α = 0.6 (본문 p.513 의 60% 와 같다).
+  // 초기 예산 Y 는 교재에 없어 8,000 으로 두고, y₀ 는 초기 선택이 교육 3,400 이 되도록 푼다.
+  //   y₀ = Y − 3,400/α = 2,333.3 → a = (3,400, 4,600) · b = (4,000, 5,000)
+  //   두 점에서 한계대체율 = (α/(1−α))(y − y₀)/x = 1 = 가격비율 (node 로 확인)
+  // 한 효용함수의 두 무차별곡선이라 서로 만나지 않는다.
+  window.GRANT = {
+    Y: 8000, grant: 1000, alpha: 0.6, base: 200000, rate0: 0.017,
+    get y0() { return this.Y - (this.rate0 * this.base) / this.alpha; },
+    u(x, y) { return Math.pow(x, this.alpha) * Math.pow(y - this.y0, 1 - this.alpha); },
+    ic(U, x) { return this.y0 + Math.pow(U / Math.pow(x, this.alpha), 1 / (1 - this.alpha)); },
+    best(M) { const x = this.alpha * (M - this.y0); return [x, M - x]; },
+    // 대응교부금 [p.513]: 지방세 1달러마다 주가 m 달러 → 교육 1달러의 지방비용 p = 1/(1+m) = 0.80.
+    // 교재에는 대응교부금의 그림이 없다. 같은 선호에 예산 p·x + y = Y 를 넣어 푼다.
+    //   x = α(Y − y₀)/p = 4,250 · y = Y − p·x = 4,600 (여타 재화 그대로) · 교부금 (1 − p)·x = 850
+    //   → 교부금 1달러당 교육 +1.0 (기금교부금은 +0.6)
+    m: 0.25,
+    get p() { return 1 / (1 + this.m); },
+    match(M) { const x = (this.alpha * (M - this.y0)) / this.p; return [x, M - this.p * x]; },
+    matchGrant(M) { return (1 - this.p) * this.match(M)[0]; },
+  };
+
+  // 기금교부금(found) · 대응교부금(match) 반응 그림 — 같은 축 · 같은 선호
+  window.drawGrant = function (sel, kind) {
+    const G = window.GRANT, xr = [0, 6400], yr = [3000, 8800];
+    const F = Fig.withBox({ x0: 62, y0: 182, x1: 396, y1: 20 });
+    const S = F.scale({ x: xr, y: yr });
+    const a = G.best(G.Y), b = kind === 'match' ? G.match(G.Y) : G.best(G.Y + G.grant);
+    // 예산선은 보이는 구간만 그린다 (가로축 아래로 내려가지 않게)
+    const B0 = S.curve([[0, G.Y], [G.Y - yr[0], yr[0]]]);
+    const B1 = kind === 'match' ? S.curve([[0, G.Y], [(G.Y - yr[0]) / G.p, yr[0]]])
+      : S.curve([[G.grant, G.Y], [G.Y + G.grant - yr[0], yr[0]]]);
+    const ic = (p, lo, hi) => S.curve(window.SAMPLE((x) => G.ic(G.u(p[0], p[1]), x), lo, hi));
+    const parts = [
+      F.curve(B0, { variant: 'i2' }),
+      F.annot(S.x(1500) - 8, S.y(G.Y - 1500) + 14, '초기 예산선', { anchor: 'end', size: 11 }),
+      F.curve(B1, { variant: 'supply' }),
+      kind === 'match' ? F.annot(S.x(2000) + 4, S.y(G.Y - G.p * 2000) - 8, '대응교부금하의 예산선', { size: 11, tone: 'red' })
+        : F.annot(S.x(2000) + 10, S.y(G.Y + G.grant - 2000) - 2, '기금교부금하의 예산선', { size: 11, tone: 'red' }),
+      F.curve(ic(a, 2500, 5000), { variant: 'demand' }),
+      F.curve(ic(b, 3000, 5900), { variant: 'demand' }),
+      F.guide(...S.p(a)),
+      F.dot(...S.p(a), { label: 'a', lx: -14, ly: 12 }),
+      F.guide(...S.p(b)),
+      F.dot(...S.p(b), { label: 'b', lx: 7, ly: -8 }),
+      F.annot(S.x(a[0]) + 2, F.BOX.y0 + 17, window.FMT(a[0]), { anchor: 'end', size: 11 }),
+      F.annot(S.x(b[0]) + 2, F.BOX.y0 + 17, window.FMT(b[0]), { size: 11 }),
+    ];
+    if (kind !== 'match') {
+      parts.push(F.dot(...S.p([G.grant, G.Y]), { label: 's', lx: -14, ly: -4 }));
+      const xv = F.BOX.x0 + 12, ya = S.y(a[1]), yb = S.y(b[1]);
+      parts.push(F.arrow(xv, ya, xv, yb + 2), F.annot(xv + 5, (ya + yb) / 2 + 4, '+' + window.FMT(b[1] - a[1]), { size: 10 }));
+    }
+    F.draw(sel, { axes: { x: '교육(달러)', y: '여타 재화(달러)' }, parts });
+  };
+
+  // ── 합리적인 범죄자 [23장 p.527~538, 그림 23-3·23-4·23-5·23-7·23-8·23-9] ──
+  // 이득 1달러 = g 유틸, 손실 1달러 = l 유틸 (손실회피, l = 2g).
+  //   eu = r·g·부정이득 − (1−r)·l·처벌 − 내적 처벌,  CE = eu / g
+  //   기본 156 → 52 · 내적 처벌 36 → 120 → 40 · r = 1/2 → 105 → 35 · 처벌 35 → 132 → 44
+  // 근로자: 임금 1~100달러, 정수 임금마다 2명 → 임금 w 이하인 사람은 2w 명.
+  // 그래서 합법적 임금선은 w = N/2 이고, CE 수평선과의 교점이 범죄자 수다 (Fig.cross).
+  //   104 · 70 · 88 / 인적자본 +20 이면 w = 20 + N/2 → 64
+  window.CRIME = {
+    g: 3, l: 6, loot: 120, pen: 25, r: 3 / 5,
+    eu(o = {}) {
+      const r = o.r ?? this.r, pen = o.pen ?? this.pen, ip = o.ip ?? 0;
+      return r * this.g * this.loot - (1 - r) * this.l * pen - ip;
+    },
+    ce(o) { return this.eu(o) / this.g; },
+    wage(N, up = 0) { return up + N / 2; },
+    Nmax: 200,
+  };
+
+  // ── 범죄 실측 [23장 p.534, 그림 23-6] ──
+  window.CRIMEDATA = {
+    eduCat: ['고등학교 중퇴', '고등학교 졸업', '대학 중퇴', '대학 졸업'],
+    inst: [0.040, 0.017, 0.008, 0.003],
+  };
+
+  // ── 범죄의 효율적 수준 [23장 p.541, 그림 23-11] ──────────────
+  // 교재 인쇄값: a(0, 300) · b(30, 900) · c(60, 1,500) → 한계비용 = 300 + 20 × 예방 건수 (직선)
+  window.CONTROL = { mb: 1500, mc(n) { return 300 + 20 * n; }, total: 100 };
+
+  // ── 그림 23-3 · 23-7: 꺾인 효용선 위의 기대효용 ───────────────
+  // 이득 쪽 기울기 g, 손실 쪽 기울기 l 인 꺾인 선이라 curve() 가 아니라 line() 두 개로 그린다 (design.md §6.4).
+  // 기대효용 막대는 실패 효용(f)부터 성공 효용(s)까지이고, eu 는 그 막대의 r₁ 지점이다.
+  //   o: { r, pen, rLabel, box, still }  still 이 없으면 점 u 와 확실성 등가가 둘째 단계에 나온다
+  window.drawEU = function (sel, o) {
+    const C = window.CRIME, F = Fig.withBox(o.box || { x0: 64, y0: 272, x1: 404, y1: 26 });
+    const S = F.scale({ x: [-78, 140], y: [-240, 400] });
+    const us = C.g * C.loot, uf = -C.l * o.pen, eu = C.eu({ r: o.r, pen: o.pen }), ce = eu / C.g;
+    const O = S.p([0, 0]), xb = S.x(-62), step = o.still ? {} : { fragment: 0 };
+    const dash = (x1, y1, x2, y2, f = {}) => Fig.raw(`<path class="guide" d="M${x1},${y1} L${x2},${y2}"/>`, f);
+    const parts = [
+      Fig.raw(`<path class="axis" d="M${S.x(-48)},${O[1]} L${S.x(140) + 6},${O[1]} M${O[0]},${S.y(-236)} L${O[0]},${S.y(400) - 6}"/>`),
+      F.annot(O[0], S.y(400) - 12, '유틸', { anchor: 'middle', size: 11 }),
+      F.annot(S.x(140), O[1] - 6, '이득', { anchor: 'end', size: 11 }),
+      F.annot(S.x(-48), O[1] + 16, '손실', { size: 11 }),
+      F.line(...O, S.x(133), S.y(133 * C.g)),
+      F.annot(S.x(78) - 8, S.y(78 * C.g) - 4, 'Δ효용', { anchor: 'end', size: 11 }),
+      F.line(...O, S.x(-38), S.y(-38 * C.l), { variant: 'demand' }),
+      // 실패와 성공의 효용 — 막대까지 가로 점선, 가로축까지 세로 점선
+      dash(xb, S.y(us), S.x(C.loot), S.y(us)), dash(S.x(C.loot), S.y(us), S.x(C.loot), O[1]),
+      dash(xb, S.y(uf), S.x(-C.pen * 0 - o.pen), S.y(uf)), dash(S.x(-o.pen), S.y(uf), S.x(-o.pen), O[1]),
+      F.dot(...S.p([C.loot, us]), { label: 's', lx: -14, ly: -6 }),
+      F.dot(...S.p([-o.pen, uf]), { label: 'f', lx: 8, ly: 4 }),
+      F.annot(S.x(C.loot), O[1] + 16, window.FMT(C.loot), { anchor: 'middle', size: 11 }),
+      F.annot(S.x(-o.pen), O[1] - 6, '−' + window.FMT(o.pen), { anchor: 'middle', size: 11 }),
+      // 기대효용 막대 (f 의 효용 ~ s 의 효용)
+      Fig.raw(`<path d="M${xb},${S.y(uf)} L${xb},${S.y(us)} M${xb - 5},${S.y(uf)} L${xb + 5},${S.y(uf)} M${xb - 5},${S.y(us)} L${xb + 5},${S.y(us)}" stroke="var(--ink)" stroke-width="1.4" fill="none"/>`),
+      Fig.raw(`<circle cx="${xb}" cy="${S.y(eu)}" r="4" fill="var(--brand-crimson)"/>`),
+      F.annot(xb - 7, S.y(us) + 4, window.FMT(us), { anchor: 'end', size: 11 }),
+      F.annot(xb - 7, S.y(uf) + 4, '−' + window.FMT(-uf), { anchor: 'end', size: 11 }),
+      F.annot(xb - 7, S.y(eu) + 4, window.FMT(eu), { anchor: 'end', size: 11, tone: 'red' }),
+      F.annot(xb + 7, S.y(eu) - 7, '기대효용', { size: 10, tone: 'red' }),
+      F.annot(xb + 7, S.y(eu) + 15, o.rLabel, { size: 10 }),
+      dash(xb, S.y(eu), O[0], S.y(eu)),
+      // 확실성 등가: 이득 쪽 선에서 효용이 eu 인 금액
+      dash(O[0], S.y(eu), S.x(ce), S.y(eu), step), dash(S.x(ce), S.y(eu), S.x(ce), O[1], step),
+      F.dot(...S.p([ce, eu]), { label: 'u', lx: -14, ly: -6, ...step }),
+      F.annot(S.x(ce), O[1] + 16, window.FMT(ce), { anchor: 'middle', size: 11, tone: 'red', ...step }),
+      F.arrow(O[0], O[1] + 26, S.x(ce), O[1] + 26, { tone: 'red', ...step }),
+      F.arrow(S.x(ce), O[1] + 26, O[0], O[1] + 26, { tone: 'red', ...step }),
+      F.annot(O[0] + 4, O[1] + 42, '확실성 등가', { size: 11, tone: 'red', ...step }),
+    ];
+    F.draw(sel, { parts });
+  };
+
+  // ── 그림 23-4 · 23-5 · 23-8 · 23-9: 합법적 임금선과 범죄의 CE ───
+  // 임금 w 이하인 근로자는 2w 명 → 합법적 임금선 w = N/2 (인적자본 투자면 w = up + N/2).
+  // 범죄자 수는 임금선과 CE 수평선의 교점이다. 손으로 찍지 않고 Fig.cross 로 구한다.
+  //   o: { lines: [{ ce, label, variant, tone, pt }], up, marks: [[N, 이름]], box, xmax, ymax }
+  window.drawWage = function (sel, o) {
+    const C = window.CRIME, xmax = o.xmax || 220, ymax = o.ymax || 130, xr = [0, xmax];
+    const F = Fig.withBox(o.box || { x0: 56, y0: 250, x1: 356, y1: 26 });
+    const S = F.scale({ x: xr, y: [0, ymax] });
+    const end = (up) => Math.min(xmax - 6, 2 * (ymax - 4 - up));
+    const W0 = S.curve([[0, C.wage(0)], [end(0), C.wage(end(0))]]);
+    const W1 = o.up ? Fig.shift(S.curve([[0, 0], [end(o.up), C.wage(end(o.up))]]), 0, S.y(o.up) - S.y(0)) : null;
+    const W = W1 || W0, N = (px) => Math.round(window.INVX(F, xr, px));
+    const parts = [];
+    if (W1) {
+      parts.push(F.curve(W0, { variant: 'demand' }));
+      parts.push(F.annot(W0[1][0] + 4, W0[1][1] + 12, '이전 임금', { size: 10, tone: 'blue' }));
+    }
+    parts.push(F.curve(W));
+    parts.push(F.annot(W[1][0] - 4, W[1][1] - 8, '합법적 임금', { anchor: 'end', size: 11 }));
+    let last = null;
+    o.lines.forEach((L) => {
+      const H = S.curve([[0, L.ce], [xmax - 4, L.ce]]);
+      parts.push(F.curve(H, L.variant ? { variant: L.variant } : {}));
+      parts.push(F.annot(F.BOX.x0 + 6, H[0][1] - 6, L.label, { size: 10, tone: L.tone }));
+      const X = Fig.cross(W, H);
+      parts.push(F.guide(X[0], X[1], { xtick: String(N(X[0])), ytick: window.FMT(L.ce) }));
+      parts.push(F.dot(X[0], X[1], { label: L.pt || 'b', lx: -12, ly: -8 }));
+      last = X;
+    });
+    if (W1) {
+      // 이전 교점 b 와, 같은 사람(104번째)의 새 임금 d
+      const H = S.curve([[0, o.lines[0].ce], [xmax - 4, o.lines[0].ce]]), B = Fig.cross(W0, H), nb = window.INVX(F, xr, B[0]);
+      const D = Fig.at(W1, { x: B[0] });
+      parts.push(F.guide(B[0], B[1], { xtick: String(Math.round(nb)), only: 'x' }));
+      parts.push(F.dot(...B, { label: 'b', lx: 6, ly: 14 }));
+      parts.push(F.guide(...D, { ytick: window.FMT(C.wage(nb, o.up)), only: 'y' }));
+      parts.push(F.dot(...D, { label: 'd', lx: 7, ly: 8 }));
+      parts.push(F.arrow(B[0] - 6, B[1] + 8, last[0] + 6, last[1] + 8));
+    }
+    (o.marks || []).forEach(([n, k]) => {
+      const p = S.p([n, C.wage(n, o.up || 0)]);
+      parts.push(F.guide(...p, { xtick: String(n), ytick: window.FMT(C.wage(n, o.up || 0)) }));
+      parts.push(F.dot(...p, { label: k, lx: -13, ly: -6 }));
+    });
+    // 가로축 아래 괄호: 범죄자 | 합법적 근로자
+    const yb = F.BOX.y0 + 30, xe = Math.min(S.x(C.Nmax), F.BOX.x1);
+    parts.push(F.arrow(F.BOX.x0, yb, last[0] - 1, yb), F.arrow(last[0] - 1, yb, F.BOX.x0, yb));
+    parts.push(F.arrow(last[0] + 1, yb, xe, yb), F.arrow(xe, yb, last[0] + 1, yb));
+    parts.push(F.annot((F.BOX.x0 + last[0]) / 2, yb + 15, '범죄자', { anchor: 'middle', size: 11 }));
+    parts.push(F.annot((last[0] + xe) / 2, yb + 15, `합법적 근로자 = ${C.Nmax - N(last[0])}`, { anchor: 'middle', size: 11 }));
+    F.draw(sel, { axes: { x: 'N', y: '달러' }, parts });
+  };
+
+  })();
+  </script>
+<style>
+  .body > .cols { align-items: flex-start; }
+  /* 결론 줄 끝에 붙이는 개념 이름 — 3번 장 여섯 개념과 잇는다 */
+  .concept { color: var(--muted); font-size: var(--fs-caption); font-weight: 400; margin-left: 10px; white-space: nowrap; }
+  .tbl-map { width: 100%; table-layout: fixed; }
+  .tbl-map td { padding-top: 3px; padding-bottom: 3px; }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<!-- ══ 표지 ══════════════════════════════════════════════════ -->
+<section class="s-cover">
+  <img class="cover-logo" src="../../_shared/img/cbnu-logo.jpg" alt="충북대학교">
+  <p class="cover-label">도시 및 지역경제학</p>
+  <h1>도시 및 지역경제학<br>요약강의</h1>
+
+<aside class="notes">요약강의를 시작하겠습니다. 오늘은 한 학기 동안 배운 도시 및 지역경제학을 처음부터 끝까지 한 번에 훑어봅니다. 모형 하나하나의 세부 내용보다, 각 강의가 어떤 질문에 답했고 그 답을 어떤 도구로 얻었는지에 집중해서 들어 주시기 바랍니다.</aside>
+</section>
+
+<!-- ══ 한 학기의 지도 — 강 번호는 13주차 「지금까지 배운 내용」 표와 같다 ══ -->
+<section>
+  <h2>한 학기의 지도</h2>
+  <div class="body tight">
+    <table class="tbl-map">
+      <colgroup><col style="width:17%"><col style="width:9%"><col style="width:30%"><col></colgroup>
+      <thead><tr><th>편</th><th>강</th><th>강의</th><th>질문</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="3"><strong class="t-red">1. 도시의 생성</strong></td><td>2강</td><td>주요개념과 도시의 생성</td><td>사람들은 왜 한곳에 모여 사는가</td></tr>
+        <tr><td>3강</td><td>도시의 생성 (2)</td><td>기업은 왜 모이고, 어디에 입지하는가</td></tr>
+        <tr><td>4강</td><td>지역경제에서의 도시들</td><td>도시는 얼마나 크게, 몇 개나 생기는가</td></tr>
+        <tr><td rowspan="3"><strong class="t-red">2. 도시 안의 시장</strong></td><td>5강</td><td>도시노동시장</td><td>도시의 고용과 임금은 어떻게 정해지는가</td></tr>
+        <tr><td>6강</td><td>도시토지이용과 입찰지대</td><td>땅값은 어떻게 정해지는가</td></tr>
+        <tr><td>7강</td><td>고용과 주거의 공간적 분포</td><td>일자리와 주거는 도시 안에 어떻게 배치되는가</td></tr>
+        <tr><td rowspan="5"><strong class="t-red">3. 도시 정책</strong></td><td>8강</td><td>토지이용정책</td><td>분리와 개발 규제는 주택시장을 어떻게 바꾸는가</td></tr>
+        <tr><td>9강</td><td>도시주택과 공공정책</td><td>주택 지원은 어느 방식이 효율적인가</td></tr>
+        <tr><td>10강</td><td>도시교통</td><td>도로는 왜 지나치게 붐비는가</td></tr>
+        <tr><td>11강</td><td>지방정부의 역할과 공공재</td><td>지방공공재의 양과 재원은 어떻게 정해지는가</td></tr>
+        <tr><td>12강</td><td>교육, 범죄와 공공정책</td><td>교육과 치안 지출은 어떤 효과를 내는가</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<aside class="notes">먼저 한 학기의 지도입니다. 강의는 세 편으로 나뉩니다. 1편은 도시의 생성입니다. 2강부터 4강까지, 사람들은 왜 한곳에 모여 사는지, 기업은 왜 모이고 어디에 입지하는지, 도시는 얼마나 크게, 몇 개나 생기는지를 물었습니다. 2편은 도시 안의 시장입니다. 5강부터 7강까지 고용과 임금, 땅값, 그리고 일자리와 주거가 도시 안에 어떻게 배치되는지를 다뤘습니다. 3편은 도시 정책입니다. 8강부터 12강까지 토지이용 규제, 주택 지원, 교통 혼잡, 지방공공재, 교육과 치안을 차례로 살펴봤습니다. 오늘 강의는 오른쪽 열의 질문 순서를 따라갑니다.</aside>
+</section>
+
+<!-- ══ 여섯 개념 — 2강 「미시경제학으로부터의 여섯 개념」 ══ -->
+<section>
+  <h2>모든 강의에 쓰인 여섯 개념</h2>
+  <div class="body tight">
+    <p class="lead t-define" style="margin-bottom:10px">2강의 여섯 개념이 한 학기 내내 <span class="mark">같은 도구</span>로 쓰였다</p>
+    <table class="tbl-map">
+      <colgroup><col style="width:21%"><col><col style="width:27%"></colgroup>
+      <thead><tr><th>개념</th><th>뜻</th><th>쓰인 자리</th></tr></thead>
+      <tbody>
+        <tr><td><strong>기회비용</strong></td><td>자원을 차선의 용도에 썼을 때의 가치</td><td>2강 공장 · 12강 범죄</td></tr>
+        <tr><td><strong>한계의 원리</strong></td><td>한계편익 = 한계비용인 수준을 고른다</td><td>6강 건물높이 · 11강 공원</td></tr>
+        <tr><td><strong>내쉬균형</strong></td><td>누구도 선택을 바꿀 유인이 없는 상태</td><td>4강 도시규모 · 6강 지대</td></tr>
+        <tr><td><strong>비교정학</strong></td><td>하나가 바뀌면 균형이 어떻게 달라지는가</td><td>5강 노동시장 · 7강 전차</td></tr>
+        <tr><td><strong>파레토 효율성</strong></td><td>누구도 해치지 않고 나아질 수 없는 상태</td><td>3강 군집규모 · 10강 혼잡세</td></tr>
+        <tr><td><strong>자기−강화적 변화</strong></td><td>작은 변화가 더 큰 변화를 부르는 것</td><td>3강 집적의 경제</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+<aside class="notes">2강에서 배운 여섯 개념은 한 학기 내내 같은 도구로 쓰였습니다. 기회비용은 자원을 차선의 용도에 썼을 때의 가치입니다. 2강의 공장과 12강의 범죄에서 쓰였습니다. 한계의 원리는 한계편익과 한계비용이 같아지는 수준을 고르는 것입니다. 6강 건물높이와 11강 공원에서 썼습니다. 내쉬균형은 누구도 선택을 바꿀 유인이 없는 상태로, 4강 도시규모와 6강 지대에서 나왔습니다. 비교정학은 하나가 바뀔 때 균형이 어떻게 달라지는지를 보는 방법입니다. 5강 노동시장과 7강 전차에서 썼습니다. 파레토 효율성은 누구도 해치지 않고는 더 나아질 수 없는 상태입니다. 3강 군집규모와 10강 혼잡세에서 기준이 되었습니다. 마지막으로 자기 강화적 변화는 작은 변화가 더 큰 변화를 부르는 것으로, 3강 집적의 경제에서 봤습니다. 앞으로 나올 슬라이드마다 어떤 개념이 쓰였는지 표시해 두었습니다.</aside>
+</section>
+
+<!-- ══ 1편 ═══════════════════════════════════════════════════ -->
+<section class="s-section">
+  <div class="section-rule"></div>
+  <p class="section-label">PART 1 도시는 왜 생기는가</p>
+  <p class="section-sub">가내생산모형의 세 가정을 하나씩 풀면 도시가 생긴다 · 2~4강</p>
+
+<aside class="notes">첫 번째 편, 도시는 왜 생기는가입니다. 출발점은 가내생산모형입니다. 이 모형의 세 가정을 하나씩 풀면 도시가 생긴다는 것이 2강부터 4강까지의 흐름입니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>교역도시와 공장도시</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:10px">출발점: 생산성 동일 · 교환과 생산에서 규모수익 불변<br>→ 모여 살 이유가 없어 도시가 생기지 않음</p>
+      <p class="sub t-red" style="margin-bottom:2px">1. 생산성이 다르면: 비교우위 → 교환</p>
+      <p style="margin-bottom:8px">교환에 규모의 경제 → 교역회사가 항구에 입지<br>→ <strong>교역도시</strong></p>
+      <p class="sub t-red" style="margin-bottom:2px">2. 생산에 규모의 경제: 공장</p>
+      <p style="margin-bottom:10px">공장 구두의 순가격 = 공장가격 + 통행의 기회비용<br>가내생산보다 싼 구역이 공장의 시장구역 → <strong>공장도시</strong></p>
+      <p class="derive t-red hang">→ 노동자가 일터 가까이 살려고 토지를 두고 경쟁<br>→ 땅값 상승 · 인구밀도 상승 = 도시<span class="concept">기회비용</span></p>
+    </div>
+    <div class="col-r">
+      <!-- 02강 덱 #f-net 에서 옮김 -->
+<svg class="fig" id="f-net" viewBox="0 0 470 300" style="width:430px" role="img">
+        <title>공장에서 멀어질수록 오르는 순가격이 가내생산 비용과 만나 시장구역 반경 7마일을 정하는 그림</title></svg>
+<script>
+        (function () {
+          const C = window.FACTORY;
+          const R = C.radius;                       // 7
+          const F = Fig.withBox({ x0: 60, y0: 254, x1: 412, y1: 30 });
+          const S = F.scale({ x: [-R - 1.4, R + 1.4], y: [0, 1.25] });
+          // V자 순가격곡선 — 관계식 p(x) = price + t·|x| 에서 유도한다.
+          // 세 점을 curve() 로 이으면 스플라인이 꼭짓점을 둥글게 깎아 점이 곡선에서 벗어난다
+          // (design.md §6.4). 두 개의 직선으로 그린다.
+          const XE = R + 1;
+          const arm = (x1, x2) =>
+            F.line(...S.p([x1, C.net(Math.abs(x1))]), ...S.p([x2, C.net(Math.abs(x2))]),
+                   { variant: 'demand' });
+          const parts = [
+            F.line(S.x(-R - 1.4), S.y(C.cHome), S.x(R + 1.4), S.y(C.cHome), { variant: 'cap' }),
+            F.annot(S.x(-R - 1.2), S.y(C.cHome) - 9, '비용: 가내생산 구두', { size: 11 }),
+            arm(-XE, 0), arm(0, XE),
+            F.annot(S.x(2.2), S.y(0.52), '순가격: 공장생산 구두', { size: 11, tone: 'blue' }),
+            F.guide(...S.p([0, C.price]), { ytick: C.price.toFixed(2), only: 'y' }),
+            F.guide(...S.p([1, C.net(1)]), { ytick: C.net(1).toFixed(2), only: 'y' }),
+            F.guide(...S.p([1, C.net(1)]), { xtick: '1', only: 'x' }),
+            F.guide(...S.p([R, C.cHome]), { xtick: String(R), only: 'x' }),
+            F.guide(...S.p([-R, C.cHome]), { xtick: String(R), only: 'x' }),
+            F.annot(F.BOX.x0 - 8, S.y(C.cHome) + 4, C.cHome.toFixed(2),
+                    { anchor: 'end', size: 11 }),
+            F.dot(...S.p([0, C.price]), { label: 'a', lx: -16, ly: 14 }),
+            F.dot(...S.p([1, C.net(1)]), { label: 'b', lx: 8, ly: -8 }),
+            F.annot(S.x(0), F.BOX.y0 + 17, '0', { anchor: 'middle', size: 11 }),
+          ];
+          F.draw('#f-net', { axes: { x: '공장으로부터 거리', y: '우유\n(갤런)' }, parts });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">출발점에서는 모든 사람의 생산성이 같고, 교환과 생산 모두 규모수익 불변입니다. 이러면 모여 살 이유가 없으므로 도시가 생기지 않습니다. 첫 번째로 생산성이 다르면 비교우위에 따라 교환이 일어납니다. 교환에 규모의 경제가 있으면 교역회사가 항구에 입지하고, 교역도시가 생깁니다. 두 번째로 생산에 규모의 경제가 있으면 공장이 생깁니다. 공장 구두의 순가격은 공장가격에 통행의 기회비용을 더한 값입니다. 그림에서 이 순가격이 가내생산 비용보다 싼 구역이 공장의 시장구역입니다. 이렇게 공장도시가 생기면 노동자들이 일터 가까이 살려고 토지를 두고 경쟁합니다. 그 결과 땅값과 인구밀도가 올라갑니다. 이것이 도시입니다.</aside>
+</section>
+
+<section>
+  <h2>집적의 경제 (agglomeration economies)</h2>
+  <div class="body stack">
+    <p class="lead t-define" style="margin-bottom:16px">같은 곳에 모인 기업의 생산비용이 <span class="mark">단독 입지보다 낮아지는 것</span></p>
+    <p class="lbl"><strong>중간재 공유:</strong><span>규모의 경제가 큰 중간재 공급자를 여러 기업이 함께 씀</span></p>
+    <p class="lbl"><strong>노동풀:</strong><span>한 기업이 해고해도 이웃 기업이 고용 → 전직비용 · 임금이 낮아짐</span></p>
+    <p class="lbl"><strong>숙련매칭:</strong><span>노동자가 많을수록 기업이 원하는 숙련에 가깝게 맞춰짐 → 훈련비용 감소</span></p>
+    <p class="lbl" style="margin-bottom:16px"><strong>지식 공유:</strong><span>가까이 있으면 아이디어가 퍼지고 결합해 혁신이 늘어남</span></p>
+    <p class="derive t-red">→ 한 기업이 들어오면 다른 기업의 비용이 낮아져 더 많은 기업이 들어옴<span class="concept">자기−강화적 변화</span></p>
+    <p class="caption" style="margin-top:6px">반대 방향의 힘: 집적의 불경제 (주택비용 · 통근비용 · 환경오염)</p>
+  </div>
+
+<aside class="notes">기업이 모이는 이유는 집적의 경제입니다. 같은 곳에 모인 기업의 생산비용이 혼자 입지할 때보다 낮아지는 것을 말합니다. 원천은 네 가지입니다. 중간재 공유는 규모의 경제가 큰 중간재 공급자를 여러 기업이 함께 쓰는 것입니다. 노동풀은 한 기업이 해고해도 이웃 기업이 고용해 주므로 전직비용과 임금이 낮아지는 것입니다. 숙련매칭은 노동자가 많을수록 기업이 원하는 숙련에 가깝게 맞춰져 훈련비용이 줄어드는 것입니다. 지식 공유는 가까이 있으면 아이디어가 퍼지고 결합해 혁신이 늘어나는 것입니다. 한 기업이 들어오면 다른 기업의 비용이 낮아져 더 많은 기업이 들어옵니다. 이것이 자기 강화적 변화입니다. 반대 방향으로는 주택비용, 통근비용, 환경오염 같은 집적의 불경제가 작용합니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>균형 군집규모 대 효율적 군집규모</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:10px">가로축: 집적지의 기업 수 · 세로축: 기업당 이윤</p>
+      <p class="hang" style="margin-bottom:6px">① 기업 수가 늘면 처음에는 집적의 경제가 이겨 이윤 증가, 나중에는 불경제가 이겨 이윤 감소</p>
+      <p class="hang" style="margin-bottom:6px">② 기업은 집적지 이윤이 고립된 기업의 이윤보다 크면 계속 합류</p>
+      <p class="hang" style="margin-bottom:12px">③ 개별 기업은 자기가 남에게 주는 외적 편익과 외적 비용을 따지지 않음</p>
+      <p class="derive t-red hang">→ 균형 군집규모가 효율적 규모를 넘는다<br>(오염을 과다하게 방출하는 것과 같은 구조)<span class="concept">파레토 효율성</span></p>
+    </div>
+    <div class="col-r">
+      <!-- 03강 덱 #f-cluster2 에서 옮김 -->
+<svg class="fig" id="f-cluster2" viewBox="0 0 470 300" style="width:430px" role="img">
+        <title>이윤곡선의 정점 e 가 효율적 군집규모이고 그보다 오른쪽의 점 c 가 균형 군집규모임을 보이는 그림</title></svg>
+<script>
+        (function () {
+          const C = window.CLUSTER;
+          const F = Fig.withBox({ x0: 66, y0: 250, x1: 404, y1: 34 });
+          const S = F.scale({ x: [0, C.zStar + 4], y: [0, C.pE * 1.25] });
+          const pts = [];
+          for (let i = 0; i <= 80; i++) {
+            const z = 1 + ((C.zStar + 2.6 - 1) * i) / 80;
+            pts.push([z, C.profit(z)]);
+          }
+          const P = S.curve(pts);
+          F.draw('#f-cluster2', {
+            axes: { x: '', y: '$' },
+            parts: [
+              F.line(F.BOX.x0, S.y(C.p1), S.x(C.zStar + 3.4), S.y(C.p1), { variant: 'cap' }),
+              F.annot(S.x(C.zStar * 0.52), S.y(C.p1) + 17, '이윤: 고립된 기업',
+                      { anchor: 'middle', size: 11 }),
+              F.curve(P),
+              F.annot(S.x(C.zStar * 0.74), S.y(C.profit(C.zStar * 0.74)) - 12, '기업당 이윤',
+                      { size: 12 }),
+              F.guide(...S.p([1, C.p1]), { xtick: '1', ytick: 'π₁' }),
+              F.guide(...S.p([C.zE, C.pE]), { xtick: 'zE', ytick: 'πE' }),
+              F.guide(...S.p([C.zStar, C.p1]), { xtick: 'z*', only: 'x' }),
+              F.dot(...S.p([1, C.p1]), { label: 'a', lx: -16, ly: 15 }),
+              F.dot(...S.p([C.zE, C.pE]), { label: 'e', lx: 8, ly: -8 }),
+              F.dot(...S.p([C.zStar, C.p1]), { label: 'c', lx: 8, ly: -8 }),
+              F.annot(S.x(C.zE), S.y(C.pE) - 26, 'e: 효율 군집규모',
+                      { anchor: 'middle', size: 11, tone: 'red' }),
+              F.annot(S.x(C.zStar) - 14, S.y(C.p1) + 36, 'c: 균형 군집규모',
+                      { anchor: 'middle', size: 11, tone: 'red' }),
+            ],
+          });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">그렇다면 군집은 얼마나 커질까요. 가로축은 집적지의 기업 수, 세로축은 기업당 이윤입니다. 기업 수가 늘면 처음에는 집적의 경제가 이겨 이윤이 늘다가, 나중에는 불경제가 이겨 이윤이 줄어듭니다. 기업은 집적지의 이윤이 고립된 기업의 이윤보다 크면 계속 합류하므로, 균형은 점 c에서 정해집니다. 그런데 개별 기업은 자기가 다른 기업에 주는 외적 편익과 외적 비용을 따지지 않습니다. 그래서 균형 군집규모 c가 효율적 군집규모 e를 넘습니다. 오염을 과다하게 방출하는 것과 같은 구조입니다.</aside>
+</section>
+
+<section>
+  <h2>기업의 입지: 운송비용이 정한다</h2>
+  <div class="body stack">
+    <p class="lead t-define" style="margin-bottom:16px">운반−집약적 기업: <span class="mark">총 운송비용</span>(생산요소 운송 + 생산물 운송)을 최소화하는 곳에 입지</p>
+    <p class="sub t-red" style="margin-bottom:2px">1. 금전적 중량 = 물리적 중량 × 운송료</p>
+    <p class="hang" style="margin-bottom:4px">생산요소의 금전적 중량이 크면 <strong>자원−지향적</strong> 기업 → 원산지에 입지</p>
+    <p class="hang" style="margin-bottom:14px">생산물의 금전적 중량이 크면 <strong>시장−지향적</strong> 기업 → 시장에 입지</p>
+    <p class="sub t-red" style="margin-bottom:2px">2. 중위입지의 원리 (principle of median location)</p>
+    <p class="hang" style="margin-bottom:14px">목적지들을 두 개의 같은 절반으로 나누는 곳이 총 통행거리를 최소화</p>
+    <p class="derive t-red">→ 중위입지는 고객의 수로 정해지며, 고객 간 거리는 입지선택에 무관하다</p>
+  </div>
+
+<aside class="notes">다음은 기업의 입지입니다. 운반 집약적 기업은 생산요소를 실어 오는 비용과 생산물을 실어 내는 비용을 더한 총 운송비용이 가장 적은 곳에 입지합니다. 이때 비교하는 것은 금전적 중량, 즉 물리적 중량에 운송료를 곱한 값입니다. 생산요소의 금전적 중량이 크면 자원 지향적 기업으로 원산지에 입지합니다. 생산물의 금전적 중량이 크면 시장 지향적 기업으로 시장에 입지합니다. 목적지가 여러 곳이면 중위입지의 원리가 적용됩니다. 목적지들을 같은 수의 두 절반으로 나누는 곳이 총 통행거리를 최소화합니다. 중위입지는 고객의 수로 정해지고, 고객 사이의 거리는 입지선택과 무관합니다.</aside>
+</section>
+
+<section>
+  <h2>도시의 다양성과 위계</h2>
+  <div class="body tight">
+    <p class="emph" style="margin-bottom:2px">최소시장규모: 설치비용이 클수록 기업을 지탱할 인구가 많아야 함</p>
+    <p style="margin-bottom:4px">1인당 수요가 낮은 재화(의류)는 큰 도시에만, 높은 재화(이발)는 작은 도시에도</p>
+    <!-- 04강 덱 #f-cpt3 에서 옮김 -->
+<svg class="fig" id="f-cpt3" viewBox="0 0 700 250" style="width:700px" role="img">
+      <title>48마일 지역에 큰 도시 하나, 중간 도시 둘, 작은 도시 여덟이 생기는 인구밀도 막대</title></svg>
+<script>window.CPT.draw('#f-cpt3', 3);</script>
+    <p class="derive t-red">→ 큰 도시는 모든 재화를, 작은 도시는 한 재화만 공급 · 큰 도시는 적고 작은 도시는 많다</p>
+  </div>
+
+<aside class="notes">4강에서는 도시가 몇 개나, 어떤 모습으로 생기는지를 봤습니다. 열쇠는 최소시장규모입니다. 설치비용이 클수록 기업을 지탱할 인구가 많아야 합니다. 1인당 수요가 낮은 의류 같은 재화는 큰 도시에만 들어서고, 1인당 수요가 높은 이발 같은 재화는 작은 도시에도 들어섭니다. 그래서 큰 도시는 모든 재화를 공급하고, 작은 도시는 공급하는 재화가 적습니다. 그리고 큰 도시는 수가 적고, 작은 도시는 수가 많습니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>도시의 규모: 도시효용곡선</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:10px">노동자 효용을 노동자 수의 함수로 그린 곡선</p>
+      <p class="hang" style="margin-bottom:6px">① 점 i 까지: 집적의 경제와 제품 다양성이 비용을 이겨 효용 증가</p>
+      <p class="hang" style="margin-bottom:6px">② 점 i 를 넘으면: 집적의 불경제가 이겨 효용 감소</p>
+      <p class="hang" style="margin-bottom:12px">③ 두 도시가 점 j 에 있을 때 B → A 로 옮기면 커진 A 의 효용이 더 낮아져 이주가 되돌아감</p>
+      <p class="derive t-red hang">→ 곡선의 음(−)의 기울기 구간이 안정적<br>→ 도시는 지나치게 작지 않고, 지나치게 클 수 있다<span class="concept">내쉬균형</span></p>
+    </div>
+    <div class="col-r">
+      <!-- 04강 덱 #f-u3 에서 옮김 -->
+<svg class="fig" id="f-u3" viewBox="0 0 460 290" style="width:420px" role="img">
+        <title>음의 기울기 구간에서는 이주가 자기-교정적이어서 원래 규모로 되돌아오는 그림</title></svg>
+<script>
+        (function () {
+          const U = window.UTIL;
+          const F = Fig.withBox({ x0: 66, y0: 250, x1: 404, y1: 30 });
+          const S = F.scale({ x: [0, 8], y: [1.4, 4.4] });
+          const pts = [];
+          for (let i = 0; i <= 70; i++) { const N = 0.55 + (7.1 * i) / 70; pts.push([N, U.u(N)]); }
+          const mk = (N, lb, tick, lx, ly) => [
+            F.guide(...S.p([N, U.u(N)]), { xtick: String(N), ...(tick != null ? { ytick: tick } : {}) }),
+            F.dot(...S.p([N, U.u(N)]), { label: lb, lx, ly }),
+          ];
+          F.draw('#f-u3', {
+            axes: { x: '노동자(백만명)', y: '효용' },
+            parts: [
+              F.curve(S.curve(pts)),
+              ...mk(U.peak, 'i', 'u*', -6, -14),
+              ...mk(5.5, 's', null, -6, -14),
+              ...mk(6, 'j', "u″", 8, -8),
+              ...mk(6.5, 'g', null, 8, 16),
+              F.arrow(...S.p([6.1, U.u(6) - 0.03]), ...S.p([6.42, U.u(6.5)]), { tone: 'red' }),
+              F.arrow(...S.p([5.9, U.u(6) + 0.03]), ...S.p([5.58, U.u(5.5)]), { tone: 'blue' }),
+            ],
+          });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">도시의 크기는 도시효용곡선으로 봤습니다. 노동자의 효용을 도시의 노동자 수의 함수로 그린 곡선입니다. 점 i까지는 집적의 경제와 제품 다양성이 비용을 이겨 효용이 증가합니다. 점 i를 넘으면 집적의 불경제가 이겨 효용이 감소합니다. 두 도시가 모두 점 j에 있다고 합시다. B에서 A로 사람이 옮기면 커진 A의 효용이 더 낮아지므로 이주가 되돌아갑니다. 그래서 곡선의 기울기가 음인 구간이 안정적인 균형입니다. 도시는 지나치게 작지는 않지만, 지나치게 클 수는 있습니다.</aside>
+</section>
+
+<!-- ══ 2편 ═══════════════════════════════════════════════════ -->
+<section class="s-section">
+  <div class="section-rule"></div>
+  <p class="section-label">PART 2 도시 안의 시장</p>
+  <p class="section-sub">도시가 생겼다. 그 안에서 노동과 토지의 가격은 어떻게 정해지는가 · 5~7강</p>
+
+<aside class="notes">두 번째 편, 도시 안의 시장입니다. 도시가 생겼으니 이제 그 안에서 노동과 토지의 가격이 어떻게 정해지는지를 봅니다. 5강부터 7강까지의 내용입니다.</aside>
+</section>
+
+<section>
+  <h2>도시노동시장</h2>
+  <div class="body tight">
+    <div class="cols" style="margin-top:0">
+      <div class="col-l" style="flex:0 0 412px">
+        <p class="sub t-red" style="margin-bottom:0">노동공급: 양(+)의 기울기</p>
+        <p style="margin-bottom:0">임금 상승 → 노동자 유입 · 쾌적성이 높으면 오른쪽 이동</p>
+        <!-- 05강 덱 #f-supply 에서 옮김 -->
+<svg class="fig" id="f-supply" viewBox="0 0 460 290" style="width:400px" role="img">
+        <title>임금이 100에서 102로 오르면 노동자수가 200천명에서 220천명으로 느는 우상향 공급곡선</title></svg>
+<script>
+        (function () {
+          // a(200, 100), b(220, 102) → w = 80 + 0.1L
+          const w = (L) => 80 + 0.1 * L;
+          const F = Fig.withBox({ x0: 74, y0: 250, x1: 404, y1: 34 });
+          const S = F.scale({ x: [160, 250], y: [94, 106] });
+          F.draw('#f-supply', {
+            axes: { x: '노동 : 노동자수(천명)', y: '$' },
+            parts: [
+              F.line(...S.p([168, w(168)]), ...S.p([244, w(244)]), { variant: 'demand' }),
+              F.annot(S.x(240), S.y(w(240)) - 10, '도시노동공급', { size: 12, tone: 'blue', anchor: 'end' }),
+              F.guide(...S.p([200, w(200)]), { xtick: '200', ytick: '100' }),
+              F.guide(...S.p([220, w(220)]), { xtick: '220', ytick: '102' }),
+              F.dot(...S.p([200, w(200)]), { label: 'a', lx: -6, ly: -12 }),
+              F.dot(...S.p([220, w(220)]), { label: 'b', lx: -6, ly: -12 }),
+              // 축 절단 표시 — 원점이 (160, 94) 라는 뜻
+              F.raw(`<path d="M${F.BOX.x0 - 5},${F.BOX.y0 - 12} l10,-6 M${F.BOX.x0 - 5},${F.BOX.y0 - 6} l10,-6" ` +
+                    `stroke="var(--ink)" stroke-width="1.2" fill="none"/>`),
+              F.raw(`<path d="M${F.BOX.x0 + 8},${F.BOX.y0 + 5} l6,-10 M${F.BOX.x0 + 14},${F.BOX.y0 + 5} l6,-10" ` +
+                    `stroke="var(--ink)" stroke-width="1.2" fill="none"/>`),
+            ],
+          });
+        })();
+      </script>
+      </div>
+      <div class="col-r">
+        <p class="sub t-red" style="margin-bottom:0">노동수요: 음(−)의 기울기</p>
+        <p style="margin-bottom:0">임금 하락 → 요소 대체 · 산출물 · 집적의 효과로 고용 증가</p>
+        <!-- 05강 덱 #f-demand 에서 옮김 -->
+<svg class="fig" id="f-demand" viewBox="0 0 460 290" style="width:400px" role="img">
+        <title>임금이 내려갈수록 수요되는 노동자수가 느는 우하향 수요곡선</title></svg>
+<script>
+        (function () {
+          const F = Fig.withBox({ x0: 66, y0: 250, x1: 404, y1: 34 });
+          const S = F.scale({ x: [0, 10], y: [0, 10] });
+          const d = (L) => 9.4 - 0.72 * L;
+          F.draw('#f-demand', {
+            axes: { x: '노동 : 노동자 수', y: '$' },
+            parts: [
+              F.line(...S.p([0.2, d(0.2)]), ...S.p([9.6, d(9.6)]), { variant: 'supply' }),
+              F.annot(S.x(9.4), S.y(d(9.4)) + 16, '노동수요', { size: 12, tone: 'red', anchor: 'end' }),
+              F.guide(...S.p([4.6, d(4.6)]), { xtick: "L′", ytick: "w′" }),
+              F.guide(...S.p([6.4, d(6.4)]), { xtick: "L″", ytick: "w″" }),
+              F.dot(...S.p([4.6, d(4.6)]), { label: 'a', lx: -6, ly: -12 }),
+              F.dot(...S.p([6.4, d(6.4)]), { label: 'b', lx: 8, ly: -8 }),
+            ],
+          });
+        })();
+      </script>
+      </div>
+    </div>
+    <p class="derive t-red" style="margin-top:2px">→ 고용승수 = Δ총 고용 / Δ수출재 고용 · 수출재 일자리가 지역재 일자리를 낳는다</p>
+  </div>
+
+<aside class="notes">도시노동시장의 공급곡선은 기울기가 양입니다. 임금이 오르면 다른 도시의 노동자가 들어오기 때문입니다. 쾌적성이 높아지면 같은 임금에서도 더 많은 사람이 살려고 하므로 공급곡선이 오른쪽으로 이동합니다. 수요곡선은 기울기가 음입니다. 임금이 내려가면 요소 대체, 산출물 증가, 집적의 효과를 통해 고용이 늘어납니다. 그리고 수출재 일자리는 지역재 일자리를 낳습니다. 총 고용 증가를 수출재 고용 증가로 나눈 값이 고용승수입니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>수요 증가의 시장효과</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:10px">수출재 수요 증가 + 승수효과 → 노동수요곡선이 오른쪽으로 이동</p>
+      <p class="hang" style="margin-bottom:6px">① 같은 임금에서 일자리가 늘어 노동 초과수요</p>
+      <p class="hang" style="margin-bottom:6px">② 임금이 올라 다른 도시의 노동자가 유입</p>
+      <p class="hang" style="margin-bottom:12px">③ 새 균형: 임금 100 → 105달러 · 노동자 100,000 → 125,000명</p>
+      <p class="derive t-red hang">→ 임금 상승이 고용 증가를 일부 상쇄<br>시장−기반 고용승수 2.50 (25,000 / 10,000명)<span class="concept">비교정학</span></p>
+    </div>
+    <div class="col-r">
+      <!-- 05강 덱 #f-shift 에서 옮김 -->
+<svg class="fig" id="f-shift" viewBox="0 0 470 300" style="width:430px" role="img">
+        <title>수요곡선이 오른쪽으로 이동해 균형임금과 균형고용이 함께 오르는 그림</title></svg>
+<script>
+        (function () {
+          const H = window.SHIFT;
+          const F = Fig.withBox({ x0: 66, y0: 250, x1: 404, y1: 30 });
+          const S = F.scale({ x: [70, 150], y: [92, 112] });
+          const seg = (f, a, b, o) => F.line(...S.p([a, f(a)]), ...S.p([b, f(b)]), o);
+          F.draw('#f-shift', {
+            axes: { x: '노동(천명)', y: '$' },
+            parts: [
+              seg((L) => H.supply(L), 74, 146, { variant: 'demand' }),
+              F.annot(S.x(80), S.y(H.supply(80)) - 10, '공급', { size: 12, tone: 'blue' }),
+              seg((L) => H.d0(L), 92, 112, { variant: 'supply' }),
+              F.annot(S.x(92), S.y(H.d0(92)) + 6, '초기 수요', { size: 11, tone: 'red', anchor: 'end' }),
+              seg((L) => H.d1(L), 120, 142, { variant: 'supply', dash: '7 5' }),
+              F.annot(S.x(142), S.y(H.d1(142)) - 8, '새로운 수요',
+                      { size: 11, tone: 'red', anchor: 'end' }),
+              F.guide(...S.p([100, 100]), { xtick: '100', ytick: '100' }),
+              F.guide(...S.p([125, 105]), { xtick: '125', ytick: '105' }),
+              F.guide(...S.p([130, 100]), { xtick: '130', only: 'x' }),
+              F.dot(...S.p([100, 100]), { label: 'a', lx: -16, ly: 14 }),
+              F.dot(...S.p([130, 100]), { label: 'b', lx: 8, ly: 14 }),
+              F.dot(...S.p([125, 105]), { label: 'c', lx: -6, ly: -12 }),
+            ],
+          });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">비교정학으로 수요 증가의 효과를 봅시다. 수출재 수요가 늘고 승수효과까지 더해지면 노동수요곡선이 오른쪽으로 이동합니다. 원래 임금에서는 일자리가 늘어 노동의 초과수요가 생깁니다. 그러면 임금이 오르고 다른 도시의 노동자가 들어옵니다. 새 균형에서 임금은 100달러에서 105달러로, 노동자 수는 10만 명에서 12만 5천 명으로 늘어납니다. 임금이 오른 만큼 고용 증가가 일부 상쇄되므로, 시장을 거친 고용승수는 2만 5천을 1만으로 나눈 2.5입니다.</aside>
+</section>
+
+<section>
+  <h2>잉여의 원칙 (the leftover principle)</h2>
+  <div class="body stack">
+    <p class="lead t-define" style="margin-bottom:16px">토지 임대료 = <span class="mark">총 수입 − 비토지 비용</span></p>
+    <p class="hang" style="margin-bottom:6px">① 땅을 쓰려는 사람들이 경쟁적으로 입찰</p>
+    <p class="hang" style="margin-bottom:6px">② 승리한 입찰자의 경제적 이윤이 0이 될 때까지 임대료가 오름</p>
+    <p class="hang" style="margin-bottom:16px">③ 비옥하거나 접근성이 좋은 땅의 비용 절감은 높은 임대료로 정확히 상쇄</p>
+    <p class="derive t-red">→ 지주는 다른 생산요소에 지불하고 남는 돈을 가져간다<span class="concept">내쉬균형</span></p>
+    <p class="caption" style="margin-top:6px">지가 V = R / r : 앞으로 받을 임대료 R 을 이자율 r 로 할인한 값 (지대의 자본화)</p>
+  </div>
+
+<aside class="notes">6강의 핵심은 잉여의 원칙입니다. 토지 임대료는 총 수입에서 비토지 비용을 뺀 값입니다. 땅을 쓰려는 사람들이 경쟁적으로 입찰하면, 이긴 입찰자의 경제적 이윤이 0이 될 때까지 임대료가 올라갑니다. 그래서 비옥하거나 접근성이 좋은 땅이 주는 비용 절감은 높은 임대료로 정확히 상쇄됩니다. 지주는 다른 생산요소에 지불하고 남는 돈을 가져갑니다. 땅값은 앞으로 받을 임대료 R을 이자율 r로 할인한 값, 즉 R 나누기 r입니다. 이것을 지대의 자본화라고 합니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>단일도심 모형: 토지이용</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:10px">토지는 각 위치에서 가장 높게 입찰한 용도에 할당</p>
+      <p class="hang" style="margin-bottom:6px">① 입찰지대곡선의 기울기는 통행비용이 정함</p>
+      <p class="hang" style="margin-bottom:6px">② 사무업: 정보교환의 기회비용이 높아 가장 가파름</p>
+      <p class="hang" style="margin-bottom:12px">③ 제조업 · 주거는 그보다 완만해 바깥쪽을 차지</p>
+      <p class="derive t-red hang">→ 곡선이 바뀌는 자리에서 용도가 바뀌어<br>중심에서부터 동심원 토지이용이 생긴다</p>
+    </div>
+    <div class="col-r">
+      <!-- 07강 덱 #f-mono-use 에서 옮김 -->
+<svg class="fig" id="f-mono-use" viewBox="0 0 430 330" style="width:400px" role="img">
+        <title>도심에서 가장 가파른 상업(사무업) 입찰지대, 그 다음 제조업, 주거, 평평한 농업 입찰지대가 차례로 가장 높아 CBD·제조업지구·도시지역 경계가 정해지는 그림</title></svg>
+<script>
+        (function () {
+          const M = window.MONO_LEE;
+          const F = Fig.withBox({ x0: 52, y0: 262, x1: 410, y1: 24 });
+          const S = F.scale({ x: [0, M.XMAX], y: [0, M.YMAX] });
+          const samp = (f, a, b) => { const o = []; for (let i = 0; i <= 80; i++) { const x = a + ((b - a) * i) / 80; o.push([x, f(x)]); } return S.curve(o); };
+          const x1 = M.cross(M.rc, M.rm), xm = M.cross(M.rm, M.r1), x2 = M.cross(M.r1, () => M.ra);
+          const tick = (x, label, row) => [
+            Fig.raw(`<path class="guide" d="M${S.x(x)},${S.y(0)} L${S.x(x)},${S.y(M.YMAX * 0.92)}"/>`),
+            F.annot(S.x(x), S.y(0) + 15 + row * 14, label, { size: 10.5, anchor: 'middle' }),
+          ];
+          F.draw('#f-mono-use', {
+            axes: { y: '지대' },
+            parts: [
+              F.curve(samp(M.rc, 0, 2.2), { variant: 'supply' }),
+              F.curve(samp(M.rm, 0, 3.4), { variant: 'i2' }),
+              F.curve(samp(M.r1, 0, M.XMAX), { variant: 'demand' }),
+              F.line(...S.p([0, M.ra]), ...S.p([M.XMAX, M.ra]), { variant: 'i1' }),
+              F.annot(S.x(0.12), S.y(M.rc(0.12)) - 4, 'R 상업(사무업)', { size: 11, tone: 'red' }),
+              F.annot(S.x(1.5), S.y(M.rm(1.5)) - 6, 'R 제조업', { size: 11, tone: 'orange' }),
+              F.annot(S.x(2.7), S.y(M.r1(2.7)) - 8, 'R 주거', { size: 11, tone: 'blue' }),
+              F.annot(S.x(M.XMAX) - 4, S.y(M.ra) - 8, 'R 농업', { size: 11, anchor: 'end' }),
+              ...tick(x1, 'X1 CBD', 0), ...tick(xm, 'Xm', 1), ...tick(x2, 'X2 도시 경계', 0),
+              F.annot(S.x(M.XMAX / 2), S.y(0) + 50, '도시 중심으로부터의 거리 (x)', { size: 11, anchor: 'middle' }),
+            ],
+            check: false,
+          });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">7강의 단일도심 모형에서 토지는 각 위치에서 가장 높게 입찰한 용도에 할당됩니다. 입찰지대곡선의 기울기는 통행비용이 정합니다. 사무업은 정보교환의 기회비용이 높아 곡선이 가장 가파릅니다. 제조업과 주거는 그보다 완만해서 바깥쪽을 차지합니다. 그래서 곡선이 바뀌는 자리에서 용도가 바뀌고, 중심에서부터 동심원 모양의 토지이용이 생깁니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>일반균형: 토지시장과 노동시장</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:10px">전차 도입으로 통근비용이 내려가면</p>
+      <p class="hang" style="margin-bottom:6px">① 직접효과(토지시장): 주거 입찰지대곡선이 완만해져 주거지역 확장</p>
+      <p class="hang" style="margin-bottom:6px">② 간접효과(노동시장): 노동 초과공급 → 임금 하락</p>
+      <p class="hang" style="margin-bottom:12px">③ 상업곡선 상승 · 주거곡선 하락 → 새 균형 d · e</p>
+      <p class="derive t-red hang">→ 상업지구도 주거지구도 커진다<span class="concept">비교정학</span></p>
+      <p class="caption" style="margin-top:8px">일자리도 교외로 옮겨, 도심의 집적불경제를 피해 고용부도심에 모임</p>
+    </div>
+    <div class="col-r">
+      <!-- 07강 덱 #f-tram2 에서 옮김 -->
+<svg class="fig" id="f-tram2" viewBox="0 0 430 384" style="width:392px" role="img">
+        <title>임금이 내려 상업용 곡선이 위로, 전차 주거곡선이 아래로 이동해 상업지구 4킬로미터 주거지구 12킬로미터에서 균형이 회복되는 그림</title></svg>
+<script>
+        (function () {
+          const C = window.CITY, F = Fig.withBox({ x0: 62, y0: 296, x1: 392, y1: 30 });
+          const S = F.scale({ x: [0, 16], y: [0, 180] });
+          const mk = (f, x0, x1, n = 60) => { const o = []; for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n; o.push([x, f(x)]); } return S.curve(o); };
+          const com0 = mk(C.cc, 0, 4.9), res0 = mk(C.r1c, 0, 16),
+                com = mk(C.cc2c, 0, 6), res = mk(C.rr2c, 0, 16),
+                agr = S.curve([[0, C.agri], [16, C.agri]]);
+          const d = Fig.cross(com, res), e = Fig.cross(res, agr);
+          const ar = (x, f0, f1) => F.arrow(S.x(x), S.y(f0(x)), S.x(x), S.y(f1(x)), {});
+          const parts = [
+            F.curve(com0, { variant: 'cap', dash: '4 3' }), F.curve(res0, { variant: 'cap', dash: '4 3' }),
+            F.curve(com), F.curve(res, { variant: 'demand' }), F.curve(agr, { variant: 'cap' }),
+            ar(0.9, C.cc, C.cc2c),
+            F.annot(S.x(1.1), S.y(C.cc2c(1.1)) - 4, '상업: 상승', { size: 10 }),
+            F.annot(S.x(8.6), S.y(C.r1c(8.6)) - 10, '주거: 하락', { size: 10, tone: 'blue' }),
+            F.annot(S.x(15.8), S.y(C.r1c(15.8)) - 22, '점선: 15쪽 곡선', { size: 9.5, anchor: 'end' }),
+          ];
+          // 경계의 이동 — a(2) → d(4) 우측, c(14) → e(12) 좌측. 가로축 바로 위에 화살표로
+          const ya = F.BOX.y0 + 30;
+          [[2, 4, '우측 이동', 'start', 6], [14, 12, '좌측 이동', 'end', -6]].forEach(([x0, x1, t, an, dx]) => {
+            parts.push(F.raw(`<circle cx="${S.x(x0)}" cy="${ya}" r="3" fill="#FFF" stroke="var(--muted)" stroke-width="1.4"/>`));
+            parts.push(F.arrow(S.x(x0), ya, S.x(x1), ya, { tone: 'red' }));
+            parts.push(F.annot(S.x(x1) + dx, ya + 4, t, { size: 9.5, anchor: an, tone: 'red' }));
+          });
+          [[d, 'd', '4'], [e, 'e', '12']].forEach(([P, nm, tick]) => {
+            parts.push(F.raw(`<path class="guide" d="M${P[0]},${P[1]} L${P[0]},${F.BOX.y0}"/>`));
+            parts.push(F.annot(P[0], F.BOX.y0 + 15, tick, { anchor: 'middle', size: 11 }));
+            parts.push(F.dot(P[0], P[1], { label: nm, lx: 8, ly: -8 }));
+          });
+          const bt = F.BOX.y0 + 44, bh = 18;
+          [['B', F.BOX.x0, d[0], 0.12], ['R', d[0], e[0], 0.3]].forEach(([t, xa, xb, op]) => {
+            parts.push(F.raw(`<rect x="${xa}" y="${bt}" width="${xb - xa}" height="${bh}" fill="var(--brand-crimson)" opacity="${op}"/>`));
+            parts.push(F.annot((xa + xb) / 2, bt + 13, t, { anchor: 'middle', size: 11 }));
+          });
+          parts.push(F.annot(S.x(8), F.BOX.y0 + 82, '중심지로부터의 거리(킬로미터)', { anchor: 'middle', size: 11 }));
+          F.draw('#f-tram2', { axes: { y: '$ (지대지불용의)' }, parts });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">토지시장과 노동시장을 함께 보면 일반균형입니다. 전차가 도입되어 통근비용이 내려갔다고 합시다. 직접효과로, 토지시장에서 주거 입찰지대곡선이 완만해지고 주거지역이 넓어집니다. 간접효과로, 노동시장에서는 노동이 초과공급되어 임금이 내려갑니다. 그 결과 상업곡선은 올라가고 주거곡선은 내려갑니다. 새 균형 d와 e에서는 상업지구도 주거지구도 커집니다. 한편 일자리도 교외로 옮겨 가서, 도심의 집적 불경제를 피해 고용부도심에 모입니다.</aside>
+</section>
+
+<section>
+  <h2>주택가격과 밀도</h2>
+  <div class="body tight">
+    <p class="emph" style="margin-bottom:4px">중심부로 이동하면 가격이 두 번 오름: 통근비용이 줄어서 한 번, 소비자 대체로 한 번 더</p>
+    <!-- 06강 덱 #f-hp 에서 옮김 -->
+<svg class="fig" id="f-hp" viewBox="0 0 700 272" style="width:700px" role="img">
+      <title>안으로 이동하면 6달러에서 8달러를 거쳐 9달러로, 밖으로 이동하면 6달러에서 4달러를 거쳐 5달러로 움직여 주택가격곡선이 볼록해지는 그림</title></svg>
+<script>
+      (function () {
+        const H = window.HOUSE, F = Fig;
+        const parts = [];
+        const mk = (box, xs, marks, note, labelX) => {
+          const B = Fig.withBox(box);
+          const S = B.scale({ x: [0, 18], y: [0, 11] });
+          const samp = (f, a, b, n = 40) => {
+            const o = []; for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; o.push([x, f(x)]); }
+            return S.curve(o);
+          };
+          parts.push(F.raw(`<path class="axis" d="M${B.BOX.x0},${B.BOX.y1 - 6} L${B.BOX.x0},${B.BOX.y0} L${B.BOX.x1 + 10},${B.BOX.y0}"/>`));
+          parts.push(F.annot(B.BOX.x0, B.BOX.y1 - 11, '$', { anchor: 'middle', size: 11 }));
+          parts.push(F.curve(samp((x) => H.p(x), xs[0], xs[1])));
+          parts.push(F.line(S.x(xs[0]), S.y(H.line(xs[0])), S.x(xs[1]), S.y(H.line(xs[1])),
+                            { variant: 'cap' }));
+          // 한 세로선 위에 점이 둘 놓이므로 이름표 자리를 점마다 지정한다.
+          // 기본 오프셋(ly −8)을 쓰면 아래 점의 이름이 위 점 옆에 인쇄된다.
+          marks.forEach(([nm, x, v, lx, ly]) => {
+            parts.push(F.raw(`<path class="guide" d="M${B.BOX.x0},${S.y(v)} L${S.x(x)},${S.y(v)} L${S.x(x)},${B.BOX.y0}"/>`));
+            parts.push(F.annot(B.BOX.x0 - 8, S.y(v) + 4, String(v), { anchor: 'end', size: 11 }));
+            parts.push(F.annot(S.x(x), B.BOX.y0 + 15, String(x), { anchor: 'middle', size: 11 }));
+            parts.push(F.dot(S.x(x), S.y(v), { label: nm, lx, ly }));
+          });
+          parts.push(F.annot(S.x(9), B.BOX.y0 + 31, '통근거리', { anchor: 'middle', size: 11 }));
+          parts.push(F.annot(S.x(9), B.BOX.y1 - 12, note, { anchor: 'middle', size: 12 }));
+          return S;
+        };
+        // 왼쪽 — 안으로의 이동 (그림 12-4)
+        const SA = mk({ x0: 60, y0: 190, x1: 320, y1: 46 }, [5, 15],
+                      [['d', 6, 9, -16, -5], ['c', 6, 8, 10, 6], ['a', 10, 6, 10, -8]],
+                      '안으로의 이동', 13.7);
+        parts.push(F.arrow(SA.x(6) - 40, SA.y(8), SA.x(6) - 40, SA.y(9), { tone: 'red' }));
+        parts.push(F.annot(SA.x(6) - 40, SA.y(9) - 7, '소비자 대체',
+                           { anchor: 'middle', size: 10, tone: 'red' }));
+        parts.push(F.arrow(SA.x(6) - 40, SA.y(6), SA.x(6) - 40, SA.y(8)));
+        parts.push(F.annot(SA.x(6) - 40, SA.y(6) + 15, '△통근비용',
+                           { anchor: 'middle', size: 10 }));
+        // 오른쪽 — 밖으로의 이동 (그림 12-5)
+        const SB = mk({ x0: 420, y0: 190, x1: 660, y1: 46 }, [5, 15],
+                      [['a', 10, 6, -16, -5], ['f', 14, 5, 10, -9], ['e', 14, 4, -17, 14]],
+                      '밖으로의 이동', 7.4);
+        // 두 화살표는 4~5 구간이 겹친다. 세로줄을 나누고 이름표는 화살표의 위·아래에 둔다.
+        parts.push(F.arrow(SB.x(14) + 34, SB.y(4), SB.x(14) + 34, SB.y(5), { tone: 'red' }));
+        parts.push(F.annot(SB.x(14) + 30, SB.y(5) - 7, '소비자 대체', { size: 10, tone: 'red' }));
+        parts.push(F.arrow(SB.x(14) + 16, SB.y(6), SB.x(14) + 16, SB.y(4)));
+        parts.push(F.annot(SB.x(14) + 12, SB.y(4) + 15, '△통근비용', { size: 10 }));
+        // 범례 — 2026-10-14 교수 요청: 곡선은 「요소대체가 존재할 때」, 회색 직선은 「요소대체가 없을 때」.
+        // 곡선 옆에 붙이면 점 a·e 의 이름과 겹쳐 그림 위에 한 줄로 둔다.
+        parts.push(F.line(170, 12, 196, 12, {}));
+        parts.push(F.annot(202, 16, '요소대체가 존재할 때 주택가격', { size: 11 }));
+        parts.push(F.line(390, 12, 416, 12, { variant: 'cap' }));
+        parts.push(F.annot(422, 16, '요소대체가 없을 때 주택가격', { size: 11 }));
+        F.draw('#f-hp', { parts });
+      })();
+    </script>
+    <p class="derive t-red">→ 주택가격곡선은 볼록 · 주택가격이 높은 중심부는 토지당 주택이 많아 밀도가 높다</p>
+  </div>
+
+<aside class="notes">6강으로 돌아가 주거용 토지를 봅시다. 중심부로 이동하면 주택가격은 두 번 오릅니다. 한 번은 통근비용이 줄어서이고, 또 한 번은 소비자 대체 때문입니다. 그래서 주택가격곡선은 볼록한 모양이 됩니다. 주택가격이 높은 중심부에서는 토지 한 단위에 주택을 많이 지으므로 밀도도 높습니다.</aside>
+</section>
+
+<!-- ══ 3편 ═══════════════════════════════════════════════════ -->
+<section class="s-section">
+  <div class="section-rule"></div>
+  <p class="section-label">PART 3 도시 정책</p>
+  <p class="section-sub">시장이 실패하는 자리, 즉 외부효과 · 공공재 · 분배에 정부가 들어온다 · 8~12강</p>
+
+<aside class="notes">세 번째 편, 도시 정책입니다. 시장이 실패하는 자리, 즉 외부효과, 공공재, 분배의 문제에 정부가 들어옵니다. 8강부터 12강까지의 내용입니다.</aside>
+</section>
+
+<section>
+  <h2>주거지 분리</h2>
+  <div class="body tight">
+    <p class="emph" style="margin-bottom:2px">비유사성 지수 D: 모든 이웃을 같은 비율로 만들려면 한 유형의 D% 가 이주해야 함</p>
+    <!-- 09강 덱 #f-dis 에서 옮김 -->
+<svg class="fig" id="f-dis" viewBox="0 0 848 170" style="width:848px;display:block;margin:0" role="img">
+      <title>같은 도시 인구를 다섯 이웃에 다르게 나눈 두 경우. 이웃마다 같은 비율이면 지수가 0, 이웃마다 한 유형만 살면 100</title></svg>
+<script>
+      (function () {
+        const D = window.DIS;
+        const A = 'var(--chart-blue)', B = 'var(--chart-orange)', INK = 'var(--ink)', INK2 = 'var(--ink-2)', GUIDE = 'var(--guide)';
+        const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        const t = (x, y, str, size, fill, o = {}) =>
+          `<text x="${x}" y="${y}" style="font-size:${size}px;fill:${fill}${o.w ? ';font-weight:' + o.w : ''}` +
+          `${o.a ? ';text-anchor:' + o.a : ''}">${esc(str)}</text>`;
+        let s = '';
+        const NW = 64, NH = 44, GAP = 10, R = 4.6, STEP = 11.5;
+        const city = (x0, nb, head, foot) => {
+          const w = nb.length * NW + (nb.length - 1) * GAP;
+          s += t(x0 + w / 2, 18, head, 14, 'var(--brand-crimson)', { w: 700, a: 'middle' });
+          nb.forEach(([a, b], i) => {
+            const x = x0 + i * (NW + GAP), y = 34;
+            s += `<rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="6" fill="#FFF" stroke="${GUIDE}"/>`;
+            const dots = Array(a).fill(A).concat(Array(b).fill(B));
+            dots.forEach((c, j) => {
+              const cx = x + 9 + (j % 5) * STEP, cy = y + 13 + Math.floor(j / 5) * 18;
+              s += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${c}"/>`;
+            });
+            s += t(x + NW / 2, y + NH + 15, `이웃 ${i + 1}`, 10, INK2, { a: 'middle' });
+          });
+          s += t(x0 + w / 2, 126, `D = ${D.index(nb)}`, 16, INK, { w: 700, a: 'middle' });
+          s += t(x0 + w / 2, 146, foot, 11, INK2, { a: 'middle' });
+        };
+        const tot = (nb) => nb.reduce((p, [a, b]) => [p[0] + a, p[1] + b], [0, 0]);
+        const [ta, tb] = tot(D.even);
+        city(20, D.even, '이웃들이 완전히 같은 비율', `이웃마다 유형 a ${D.even[0][0]} · 유형 b ${D.even[0][1]}`);
+        city(478, D.apart, '이웃들이 완전히 분리', '유형 a 는 한 이웃에만 모여 삶');
+        s += t(424, 164, `두 도시 모두 유형 a ${ta} · 유형 b ${tb} 가구`, 11, INK2, { a: 'middle' });
+        s += `<circle cx="404" cy="60" r="${R}" fill="${A}"/>` + t(414, 64, '유형 a', 11, INK);
+        s += `<circle cx="404" cy="80" r="${R}" fill="${B}"/>` + t(414, 84, '유형 b', 11, INK);
+        Fig.draw('#f-dis', { parts: [Fig.raw(s)], check: false });
+      })();
+    </script>
+    <p class="sub t-red" style="margin:6px 0 2px">동류를 선호하지 않아도 분리가 생기는 두 이유</p>
+    <p class="lbl"><strong>지역 공공재:</strong><span>원하는 공공서비스와 세금 수준이 같은 가구끼리 한 지자체에 모임</span></p>
+    <p class="lbl"><strong>이웃 선호:</strong><span>선호하는 이웃이 같으면 더 높은 할증금을 내는 유형이 그 이웃을 차지</span></p>
+  </div>
+
+<aside class="notes">8강에서는 주거지 분리를 비유사성 지수 D로 측정했습니다. D는 모든 이웃을 같은 비율로 만들려면 한 유형의 몇 퍼센트가 이주해야 하는지를 나타냅니다. 왼쪽처럼 이웃마다 유형 a가 2가구, 유형 b가 8가구로 비율이 같으면 D는 0입니다. 오른쪽처럼 유형 a가 한 이웃에만 모여 살면 D는 100입니다. 동류를 선호하지 않아도 분리가 생기는 이유는 두 가지입니다. 하나는 지역 공공재입니다. 원하는 공공서비스와 세금 수준이 같은 가구끼리 한 지자체에 모입니다. 다른 하나는 이웃 선호입니다. 선호하는 이웃이 같으면 더 높은 할증금을 내는 유형이 그 이웃을 차지합니다.</aside>
+</section>
+
+<section>
+  <!-- 09강 덱 「주거용 개발제한과 도시경제」에서 옮김 -->
+  <h2>주거용 개발제한과 도시경제</h2>
+  <div class="body tight">
+    <p class="lbl emph" style="margin-bottom:8px"><strong>일반균형효과의 전제:</strong><span>노동공급은 주거용 토지의 면적이, 노동수요는 상업용 토지의 면적이 정함<br>(7강 일반균형모형: 주거지의 노동공급 = 상업지의 노동수요)</span></p>
+    <div class="cols" style="margin-top:0">
+      <div class="col-l">
+        <p class="lbl"><strong>초기 균형:</strong><span>점 a(x₁)와 b(x₂)<br>상업지구 폭 x₁ · 주거지역 폭 x₂ − x₁</span></p>
+        <p class="lbl"><strong>경계 x₃:</strong><span>주거영토 ↓ → 노동공급 ↓ → 임금 ↑</span></p>
+        <p class="lbl"><strong>곡선 이동:</strong><span>상업용 ↓ (생산비 ↑, 잉여의 원칙)<br>주거용 ↑ (주택가격 ↑)</span></p>
+        <p class="lbl" style="margin-bottom:10px"><strong>새 균형:</strong><span>점 c(x₄)와 d(x₃). 상업지구도 축소</span></p>
+        <p class="derive t-red hang">→ 주거구역을 겨냥한 정책이 노동시장과 상업용 토지로 전파됨<br>
+          허가제한·개발세도 같은 경로 (임금 ↑ → 상업 지대 ↓)</p>
+      </div>
+      <div class="col-r">
+      <svg class="fig" id="f-ge16" viewBox="0 0 430 276" style="width:380px" role="img">
+        <title>성장경계가 주거용 곡선을 위로 상업용 곡선을 아래로 이동시켜 두 구역이 모두 줄어드는 그림</title></svg>
+      <script>
+        (function () {
+          const G = window.GE16, F = Fig.withBox({ x0: 66, y0: 202, x1: 392, y1: 34 });
+          const S = F.scale({ x: [0, 14], y: [0, 105] });
+          const mk = (f, x1) => { const o = []; for (let i = 0; i <= 36; i++) { const x = (x1 * i) / 36; o.push([x, f(x)]); } return S.curve(o); };
+          const agr = S.curve([[0, G.agri], [14, G.agri]]);
+          const c0 = mk((x) => G.c0(x), 4.4), r0 = mk((x) => G.r0(x), 12.4);
+          const c1 = mk((x) => G.c1(x), 3.6), r1 = mk((x) => G.r1(x), 13.2);
+          const a = Fig.cross(c0, r0), b = Fig.cross(r0, agr), c = Fig.cross(c1, r1);
+          const parts = [
+            F.curve(agr, { variant: 'cap' }),
+            F.curve(c0, { variant: 'cap' }), F.curve(r0, { variant: 'cap' }),
+            F.curve(c1), F.annot(S.x(0.4), S.y(78), '상업용 입찰지대곡선', { size: 10 }),
+            F.curve(r1, { variant: 'demand' }),
+            F.annot(S.x(9.6), S.y(G.r1(9.6)) + 15, '주거용 입찰지대곡선', { anchor: 'end', size: 10, tone: 'blue' }),
+            F.raw(`<path class="guide" d="M${S.x(G.bound)},${F.BOX.y0} L${S.x(G.bound)},${S.y(60)}"/>`),
+            F.annot(S.x(G.bound), S.y(64), '경계', { anchor: 'middle', size: 11, tone: 'red' }),
+            // 이동 방향 — 상업용은 아래로, 주거용은 위로
+            F.arrow(S.x(2.0), S.y(G.c0(2.0)), S.x(2.0), S.y(G.c1(2.0))),
+            F.arrow(S.x(6.6), S.y(G.r0(6.6)), S.x(6.6), S.y(G.r1(6.6)), { tone: 'blue' }),
+          ];
+          [[c, 'c', 'x₄', -15, -8], [a, 'a', 'x₁', 9, -8]].forEach(([P, nm, tick, lx, ly]) => {
+            parts.push(F.raw(`<path class="guide" d="M${P[0]},${P[1]} L${P[0]},${F.BOX.y0}"/>`));
+            parts.push(F.annot(P[0], F.BOX.y0 + 16, tick, { anchor: 'middle', size: 11 }));
+            parts.push(F.dot(P[0], P[1], { label: nm, lx, ly }));
+          });
+          const d = S.p([G.bound, G.r1(G.bound)]);
+          parts.push(F.dot(...d, { label: 'd', lx: 9, ly: -8 }));
+          parts.push(F.annot(S.x(G.bound), F.BOX.y0 + 16, 'x₃', { anchor: 'middle', size: 11 }));
+          parts.push(F.raw(`<path class="guide" d="M${b[0]},${b[1]} L${b[0]},${F.BOX.y0}"/>`));
+          parts.push(F.dot(b[0], b[1], { label: 'b', lx: 8, ly: 15 }));
+          parts.push(F.annot(b[0], F.BOX.y0 + 16, 'x₂', { anchor: 'middle', size: 11 }));
+          F.draw('#f-ge16', { axes: { x: '중심지로부터의 거리(킬로미터)', y: '달러' }, parts });
+        })();
+      </script>
+      </div>
+    </div>
+  </div>
+
+<aside class="notes">8강의 개발 규제를 도시 전체로 넓혀 봅시다. 7강 일반균형모형에서 노동공급은 주거용 토지의 면적이, 노동수요는 상업용 토지의 면적이 정합니다. 처음 균형에서 상업지구는 중심에서 x 1까지, 주거지역은 x 1에서 x 2까지입니다. 이제 x 3에 성장경계를 그어 주거용 개발을 막는다고 합시다. 살 수 있는 땅이 줄어드니 노동공급이 줄고 임금이 오릅니다. 임금이 오르면 기업의 생산비가 올라, 잉여의 원칙에 따라 상업용 입찰지대곡선이 내려갑니다. 반대로 주택가격이 오르므로 주거용 입찰지대곡선은 올라갑니다. 새 균형은 점 c와 d이고, 상업지구도 x 4까지로 줄어듭니다. 주거지역만 겨냥한 정책이 노동시장을 거쳐 상업용 토지에까지 영향을 미칩니다. 건축허가 제한이나 개발세도 같은 경로로, 임금을 올리고 상업 지대를 내립니다.</aside>
+</section>
+
+<section>
+  <!-- 10강 덱 「여과모형의 응용: 건축허가에 대한 제한」에서 옮김 -->
+  <h2>여과모형의 응용: 건축허가에 대한 제한</h2>
+  <div class="body tighter">
+    <p class="lead t-define" style="margin-bottom:2px"><span class="mark">여과(filtering)</span>: 높은-품질 주택이 낡아 낮은-품질 시장으로 내려가고, 그에 따라 소비자가 이동하는 현상</p>
+    <div class="cols" style="margin-top:0">
+      <div class="col-l" style="flex:0 0 412px">
+        <svg class="fig" id="f-ban-hi" viewBox="0 0 412 268" style="width:372px;max-height:none" role="img">
+          <title>건축금지와 높은-품질 시장. 신규 공급이 사라지면 시장공급이 남아 있는 공급과 같아져 균형이 점 c(55채)에서 점 e(48채)로 옮기고 가격이 p* 에서 p** 로 오른다</title></svg>
+      </div>
+      <div class="col-r">
+        <svg class="fig" id="f-ban-lo" viewBox="0 0 412 268" style="width:372px;max-height:none" role="img">
+          <title>건축금지와 낮은-품질 시장. 여과가 줄어 공급이 왼쪽으로 옮기고(a에서 b), 높은-품질에서 넘어온 수요로 수요가 오른쪽으로 옮겨(b에서 c) 가격이 두 번 오른다</title></svg>
+      </div>
+    </div>
+    <script>
+      (function () {
+        // 왼쪽 — 그림 17-4. 평행한 두 공급은 그림 17-2 와 같은 직선이다.
+        // 수요는 교재의 두 균형 c(55, p*) · e(48, p**)를 지나는 직선으로 유도한다.
+        {
+          const M = window.SUP.hi, xMax = 70, yMax = 124, end = xMax * 0.97;
+          const F = Fig.withBox({ x0: 44, y0: 222, x1: 318, y1: 16 });
+          const S = F.scale({ x: [0, xMax], y: [0, yMax] });
+          const ps = M.pp, pe = M.rem(48), sl = (pe - ps) / (48 - 55);
+          const d = (q) => ps + sl * (q - 55);
+          const parts = [
+            F.line(S.x(0), S.y(M.top(0)), S.x(end), S.y(M.top(end)), {}),
+            F.annot(S.x(end) + 6, S.y(M.top(end)) + 4, '공급: 신규', { size: 10.5 }),
+            F.line(S.x(0), S.y(M.rem(0)), S.x(end), S.y(M.rem(end)), { variant: 'demand' }),
+            F.annot(S.x(end) + 6, S.y(M.rem(end)) + 4, '공급: 남아 있는', { size: 10.5, tone: 'blue' }),
+            F.line(S.x(M.qk), S.y(M.rem(M.qk)), S.x(end), S.y(M.mkt(end)), { variant: 'supply' }),
+            F.annot(S.x(end) + 6, S.y(M.mkt(end)) + 4, '공급: 시장', { size: 10.5, tone: 'red' }),
+            F.line(S.x(22), S.y(d(22)), S.x(end), S.y(d(end)), { variant: 'i1' }),
+            F.annot(S.x(end) + 6, S.y(d(end)) + 4, '수요', { size: 10.5 }),
+            F.guide(S.x(55), S.y(ps), { ytick: 'p*', xtick: '55' }),
+            F.guide(S.x(48), S.y(pe), { ytick: 'p**', xtick: '48' }),
+            F.guide(S.x(15), S.y(ps), { xtick: '15', only: 'x' }),
+            F.guide(S.x(40), S.y(ps), { xtick: '40', only: 'x' }),
+            F.dot(S.x(15), S.y(ps), { label: 'a', lx: -3, ly: -9 }),
+            F.dot(S.x(40), S.y(ps), { label: 'b', lx: -11, ly: -6 }),
+            F.dot(S.x(55), S.y(ps), { label: 'c', lx: 7, ly: 14 }),
+            F.dot(S.x(48), S.y(pe), { label: 'e', lx: -3, ly: -9 }),
+          ];
+          F.draw('#f-ban-hi', { axes: { x: '수량: 높은-품질 주택', y: '달러' }, parts });
+        }
+        // 오른쪽 — 그림 17-5. 교재는 p* < p′ < p** · l** < l* 다.
+        // 공급을 왼쪽으로 18, 수요를 오른쪽으로 10 옮기면 l* 38 → l** 35.2 다.
+        {
+          const F = Fig.withBox({ x0: 44, y0: 222, x1: 318, y1: 16 });
+          const S = F.scale({ x: [0, 62], y: [0, 100] });
+          const s0 = (q) => 50 + 1.1 * (q - 38), s1 = (q) => s0(q + 18);
+          const d0 = (q) => 50 - 1.3 * (q - 38), d1 = (q) => d0(q - 10);
+          const S0 = S.curve([[2, s0(2)], [60, s0(60)]]), S1 = S.curve([[0, s1(0)], [46, s1(46)]]);
+          const D0 = S.curve([[10, d0(10)], [56, d0(56)]]), D1 = S.curve([[18, d1(18)], [60, d1(60)]]);
+          const pa = Fig.cross(S0, D0), pb = Fig.cross(S1, D0), pc = Fig.cross(S1, D1);
+          const parts = [
+            F.line(...S0[0], ...S0[1], { variant: 'i2' }),
+            F.annot(S0[1][0] + 6, S0[1][1] + 12, '초기 공급', { size: 10.5 }),
+            F.line(...S1[0], ...S1[1], {}),
+            F.annot(S1[1][0] + 6, S1[1][1] + 4, '공급: 보다 적은 여과', { size: 10.5 }),
+            F.line(...D0[0], ...D0[1], { variant: 'i1' }),
+            F.annot(D0[0][0] - 2, D0[0][1] - 7, '초기 수요', { anchor: 'middle', size: 10.5 }),
+            F.line(...D1[0], ...D1[1], { variant: 'demand' }),
+            F.annot(D1[0][0] + 8, D1[0][1] - 5, '새로운 수요', { size: 10.5, tone: 'blue' }),
+            F.guide(pa[0], pa[1], { ytick: 'p*', xtick: 'l*' }),
+            F.guide(pb[0], pb[1], { ytick: 'p′', only: 'y' }),
+            F.guide(pc[0], pc[1], { ytick: 'p**', xtick: 'l**' }),
+            F.dot(pa[0], pa[1], { label: 'a', lx: 8, ly: -5 }),
+            F.dot(pb[0], pb[1], { label: 'b', lx: -5, ly: 16 }),
+            F.dot(pc[0], pc[1], { label: 'c', lx: 1, ly: -11 }),
+          ];
+          F.draw('#f-ban-lo', { axes: { x: '낮은-품질 주택', y: '달러' }, parts });
+        }
+      })();
+    </script>
+    <p class="emph" style="margin-top:2px"><strong>신규주택의 금지효과:</strong> 신규주택공급 X → 높은-품질주택의 가격상승<br>
+      → 낮은-품질주택의 공급 감소(보다 적은 여과) + 높은-품질에서의 잔여수요 이동 → <strong class="t-red">낮은-품질주택의 가격도 상승</strong></p>
+  </div>
+
+<aside class="notes">9강의 여과는 높은 품질의 주택이 낡아 낮은 품질 시장으로 내려가고, 그에 따라 소비자가 옮겨 가는 현상입니다. 높은 품질 시장과 낮은 품질 시장이 여과로 이어져 있으므로, 한 시장의 정책은 다른 시장에도 영향을 줍니다. 신규 주택의 건축허가를 막은 경우를 봅시다. 왼쪽 높은 품질 시장에서는 신규 공급이 사라져 시장공급이 남아 있는 공급과 같아집니다. 균형이 c에서 e로 옮겨 가고, 가격은 p 스타에서 p 더블스타로 오릅니다. 오른쪽 낮은 품질 시장에서는 두 가지가 함께 일어납니다. 높은 품질 주택이 비싸지니 덜 여과되어 공급이 왼쪽으로 옮겨 갑니다. 또 높은 품질 시장에서 밀려난 수요가 넘어와 수요가 오른쪽으로 옮겨 갑니다. 그래서 낮은 품질 주택의 가격도 p 스타에서 p 프라임, 다시 p 더블스타로 두 번 오릅니다. 고급 주택의 건축을 막으면 저렴한 주택까지 비싸집니다.</aside>
+</section>
+
+<section>
+  <h2>주택정책의 효과: 공급 vs. 수요정책</h2>
+  <div class="body tight">
+    <p class="emph" style="margin-bottom:2px">같은 초기 균형 a 에서 출발해, 정부가 어느 곡선을 움직이는지가 다르다</p>
+    <div class="cols" style="margin-top:0">
+      <div class="col-l" style="flex:0 0 412px">
+        <p class="sub t-red" style="margin-bottom:0">공급정책: 공공주택 · 지원 민간주택</p>
+        <p style="margin-bottom:0">정부가 주택을 지어 <strong>공급곡선을 오른쪽으로</strong> 민다</p>
+        <svg class="fig" id="f-pol-s" viewBox="0 0 412 250" style="width:380px;max-height:none" role="img">
+          <title>공급정책. 지원 공급이 공급곡선을 오른쪽으로 옮겨 균형이 a에서 c로 바뀌고 가격은 내려간다. 지원 물량만큼 늘어난 점 b보다 실제 수량 증가는 작다</title></svg>
+        <p style="margin:0">가격 ↓ · 보조 없는 주택을 밀어내 순증가는 지원 물량보다 적음</p>
+      </div>
+      <div class="col-r">
+        <p class="sub t-red" style="margin-bottom:0">수요정책: 주택바우처 (임대료 지원)</p>
+        <p style="margin-bottom:0">가구에 구매력을 주어 <strong>수요곡선을 오른쪽으로</strong> 민다</p>
+        <svg class="fig" id="f-pol-d" viewBox="0 0 412 250" style="width:380px;max-height:none" role="img">
+          <title>수요정책. 바우처가 수요곡선을 오른쪽으로 옮겨 균형이 a에서 b로 바뀌고 가격과 수량이 함께 늘어난다</title></svg>
+        <p style="margin:0">가격 ↑ · 퇴출이 줄고 여과가 늘어 수량 ↑</p>
+      </div>
+    </div>
+    <p class="derive t-red" style="margin-top:2px">→ 같은 후생을 바우처가 더 적은 비용으로 만든다 (수혜자가 주택과 다른 재화를 스스로 고름)</p>
+    <script>
+      (function () {
+        // 두 판이 같은 시장이다 — 공급 s0 · 수요 d0 와 초기 균형 a 를 함께 쓴다.
+        // 교재 그림 17-8 · 17-10 의 모양만 따르고 숫자 눈금은 두지 않는다.
+        const s0 = (q) => 20 + 0.5 * q, d0 = (q) => 90 - 0.7 * q, shift = 40;
+        const box = { x0: 44, y0: 214, x1: 330, y1: 16 };
+        const mk = (sel, which) => {
+          const F = Fig.withBox(box), S = F.scale({ x: [0, 120], y: [0, 100] });
+          const C0 = S.curve([[0, s0(0)], [112, s0(112)]]);
+          const D0 = S.curve([[6, d0(6)], [112, d0(112)]]);
+          const a = Fig.cross(C0, D0);
+          const parts = [];
+          if (which === 's') {
+            const s1 = (q) => s0(q - shift);
+            const C1 = S.curve([[shift, s1(shift)], [118, s1(118)]]);
+            const c = Fig.cross(C1, D0);
+            const qa = (a[0] - F.BOX.x0) / (F.BOX.x1 - F.BOX.x0) * 120;
+            const b = S.p([qa + shift, s0(qa)]);
+            parts.push(
+              F.line(...C0[0], ...C0[1], { variant: 'i2' }),
+              F.annot(C0[1][0] + 4, C0[1][1] + 4, '초기 공급', { size: 10.5 }),
+              F.line(...C1[0], ...C1[1], { variant: 'supply' }),
+              F.annot(C1[1][0] + 4, C1[1][1] + 4, '공급: 지원', { size: 10.5, tone: 'red' }),
+              F.line(...D0[0], ...D0[1], { variant: 'demand' }),
+              F.annot(D0[1][0] + 4, D0[1][1] + 4, '수요', { size: 10.5, tone: 'blue' }),
+              F.arrow(a[0] + 10, a[1] - 26, b[0] - 10, b[1] - 26, { tone: 'red' }),
+              F.guide(a[0], a[1], { ytick: 'p*', xtick: 'h*' }),
+              F.guide(c[0], c[1], { ytick: 'p**', xtick: 'h**' }),
+              F.dot(a[0], a[1], { label: 'a', lx: -4, ly: -10 }),
+              F.dot(b[0], b[1], { label: 'b', lx: 8, ly: -6 }),
+              F.dot(c[0], c[1], { label: 'c', lx: 4, ly: 16 }),
+            );
+          } else {
+            const d1 = (q) => d0(q - shift);
+            const D1 = S.curve([[shift + 6, d1(shift + 6)], [118, d1(118)]]);
+            const b = Fig.cross(C0, D1);
+            parts.push(
+              F.line(...C0[0], ...C0[1], {}),
+              F.annot(C0[1][0] + 4, C0[1][1] + 4, '공급', { size: 10.5 }),
+              F.line(...D0[0], ...D0[1], { variant: 'i1' }),
+              F.annot(D0[0][0] + 6, D0[0][1] - 6, '초기 수요', { size: 10.5 }),
+              F.line(...D1[0], ...D1[1], { variant: 'demand' }),
+              F.annot(D1[0][0] + 6, D1[0][1] - 6, '수요: 바우처', { size: 10.5, tone: 'blue' }),
+              F.guide(a[0], a[1], { ytick: 'p*', xtick: 'h*' }),
+              F.guide(b[0], b[1], { ytick: 'p**', xtick: 'h**' }),
+              F.dot(a[0], a[1], { label: 'a', lx: -4, ly: 16 }),
+              F.dot(b[0], b[1], { label: 'b', lx: -4, ly: -10 }),
+            );
+          }
+          F.draw(sel, { axes: { x: '주택', y: '달러' }, parts });
+        };
+        mk('#f-pol-s', 's');
+        mk('#f-pol-d', 'd');
+      })();
+    </script>
+  </div>
+
+<aside class="notes">9강의 주택정책은 같은 문제를 두 방향에서 풉니다. 두 그림은 같은 시장이고, 처음 균형은 둘 다 점 a, 가격 p 스타, 수량 h 스타입니다. 왼쪽은 공급정책입니다. 정부가 공공주택을 짓거나 민간주택 공급을 지원해서 공급곡선 자체를 오른쪽으로 밉니다. 지원한 물량만큼이면 점 b까지 늘어야 하지만, 가격이 떨어지면서 보조 없는 주택이 시장에서 빠져나갑니다. 그래서 새 균형 c에서 가격은 p 더블스타로 내려가고, 수량은 지원 물량보다 적게 늘어납니다. 이것이 밀어내기, 즉 구축효과입니다. 오른쪽은 수요정책입니다. 정부가 주택을 짓는 대신 가구에 바우처를 주어 구매력을 높이고, 수요곡선을 오른쪽으로 밉니다. 새 균형 b에서 가격과 수량이 함께 오릅니다. 낮은 품질 주택의 퇴출이 줄고 여과가 늘어 공급량이 늘어나기 때문입니다. 수혜자의 후생으로 비교하면, 수혜자가 주택과 다른 재화를 스스로 고를 수 있는 바우처가 같은 후생을 더 적은 비용으로 만듭니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>혼잡의 외부효과와 혼잡세</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:10px">사회적 통행비용 = 사적 통행비용 + 한계외부비용</p>
+      <p class="hang" style="margin-bottom:6px">① 운전자는 사적 비용만 보고 수요와 만나는 v* 까지 통행</p>
+      <p class="hang" style="margin-bottom:6px">② 효율적 통행량은 사회적 비용과 수요가 만나는 v<sup>E</sup></p>
+      <p class="hang" style="margin-bottom:12px">③ v<sup>E</sup> 에서의 한계외부비용만큼 혼잡세 → 통행량 v* → v<sup>E</sup></p>
+      <p class="derive t-red hang">→ 혼잡세가 음영만큼의 효율성 이득을 낳는다<span class="concept">파레토 효율성</span></p>
+    </div>
+    <div class="col-r">
+      <!-- 11강 덱 #f-tax 에서 옮김 -->
+<svg class="fig" id="f-tax" viewBox="0 0 430 282" style="width:390px" role="img">
+        <title>사적 통행비용에 세금을 더한 곡선이 수요와 vᴱ에서 만나고 사회적 비용과 수요 사이의 삼각형이 이득이 되는 그림</title></svg>
+<script>
+        (function () {
+          const C = window.CONG, F = Fig.withBox({ x0: 68, y0: 210, x1: 392, y1: 34 });
+          const S = F.scale({ x: [0, 300], y: [0, 10.5] });
+          const mk = (f, a, b) => { const o = []; for (let i = 0; i <= 40; i++) { const x = a + ((b - a) * i) / 40; o.push([x, f(x)]); } return S.curve(o); };
+          // 음영 — 사회적 비용과 수요 사이, v^E 에서 v* 까지
+          const up = mk((v) => C.sc(v), C.vE, C.vStar);
+          const dn = mk((v) => C.dem(v), C.vE, C.vStar);
+          const parts = [
+            F.raw(`<path class="area-surplus" d="${Fig.path(up.concat(dn.slice().reverse()))} Z"/>`),
+            F.curve(mk((v) => C.sc(v), 0, 272)),
+            F.annot(S.x(268), S.y(C.sc(268)) - 10, '사회적 통행비용', { anchor: 'end', size: 10 }),
+            // 효율점을 넘는 통행은 없으므로 세금포함 곡선은 v^E 까지만 그린다.
+            // 더 그리면 음영 한가운데를 지나 「이득」 글자를 관통한다
+            F.curve(mk((v) => C.pc(v) + C.tax, 0, C.vE + 12), { variant: 'i1' }),
+            F.annot(S.x(24), S.y(C.pc(24) + C.tax) - 10, '사적 통행비용 + 세금', { size: 10 }),
+            F.curve(mk((v) => C.pc(v), 0, 272), { variant: 'demand' }),
+            F.annot(S.x(150), S.y(C.pc(150)) + 16, '사적 통행비용', { size: 10, tone: 'blue' }),
+            F.line(S.x(120), S.y(C.dem(120)), S.x(290), S.y(C.dem(290)), { variant: 'supply' }),
+            F.annot(S.x(122), S.y(C.dem(122)) - 10, '수요', { size: 10, tone: 'red' }),
+            F.guide(...S.p([C.vE, C.sc(C.vE)]), { xtick: 'v^E', ytick: '6.40' }),
+            F.dot(...S.p([C.vE, C.sc(C.vE)]), { label: 'e', lx: 8, ly: -8 }),
+            F.guide(...S.p([C.vE, C.pc(C.vE)]), { ytick: '4.00', only: 'y' }),
+            F.dot(...S.p([C.vE, C.pc(C.vE)]), { label: 'b', lx: 8, ly: 15 }),
+            F.guide(...S.p([C.vStar, C.pc(C.vStar)]), { xtick: 'v*', only: 'x' }),
+            F.dot(...S.p([C.vStar, C.pc(C.vStar)]), { label: 'c', lx: 8, ly: 15 }),
+          ];
+          parts.push(F.arrow(S.x(C.vE) - 26, S.y(C.pc(C.vE)), S.x(C.vE) - 26, S.y(C.sc(C.vE))));
+          parts.push(F.arrow(S.x(C.vE) - 26, S.y(C.sc(C.vE)), S.x(C.vE) - 26, S.y(C.pc(C.vE))));
+          parts.push(F.annot(S.x(C.vE) - 30, (S.y(C.pc(C.vE)) + S.y(C.sc(C.vE))) / 2 + 4, '세금',
+                             { anchor: 'end', size: 10 }));
+          parts.push(F.labelIn(up.concat(dn.slice().reverse()), '이득', { size: 11 }));
+          F.draw('#f-tax', { axes: { x: '통행량', y: '달러' }, parts });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">10강 도시교통입니다. 통행의 사회적 비용은 사적 통행비용에 한계외부비용을 더한 것입니다. 운전자는 사적 비용만 보므로 수요와 만나는 v 스타까지 통행합니다. 효율적인 통행량은 사회적 비용과 수요가 만나는 v E입니다. v E에서의 한계외부비용만큼 혼잡세를 매기면 통행량이 v 스타에서 v E로 줄고, 그림의 음영만큼 효율성 이득이 생깁니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>대중교통: 효율적 가격과 보조금</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:10px">대중교통에는 규모의 경제 → 평균비용이 하락, 한계비용은 그 아래</p>
+      <p class="hang" style="margin-bottom:6px">① 효율: 수요 = 한계비용인 점 a → 요금 p<sup>E</sup></p>
+      <p class="hang" style="margin-bottom:6px">② 그 승객수에서 평균비용 &gt; 요금 → 음영만큼 적자</p>
+      <p class="hang" style="margin-bottom:12px">③ 적자를 피하려 요금을 올리면 편익 &gt; 비용인 승객이 못 탐</p>
+      <p class="derive t-red hang">→ 효율적 가격 &lt; 평균비용 → 보조금이 효율 측면에서 정당화된다<span class="concept">한계의 원리</span></p>
+    </div>
+    <div class="col-r">
+      <!-- 11강 덱 #f-transit 에서 옮김 -->
+<svg class="fig" id="f-transit" viewBox="0 0 430 288" style="width:390px" role="img">
+        <title>평균비용과 한계비용이 모두 우하향해 효율적 요금에서 적자가 생기는 그림</title></svg>
+<script>
+        (function () {
+          const T = window.TRANSIT, F = Fig.withBox({ x0: 70, y0: 214, x1: 392, y1: 34 });
+          const S = F.scale({ x: [0, 240], y: [0, 12] });
+          const mk = (f) => { const o = []; for (let i = 0; i <= 44; i++) { const R = 30 + (200 * i) / 44; o.push([R, f(R)]); } return S.curve(o); };
+          const acC = mk((R) => T.ac(R)), mcC = mk((R) => T.mc(R));
+          const demC = S.curve([[30, T.dem(30)], [230, T.dem(230)]]);
+          const a = Fig.cross(mcC, demC), c = Fig.cross(acC, demC);
+          const RE = 170, acE = T.ac(RE), pE = T.mc(RE);
+          const parts = [
+            F.raw(`<rect x="${F.BOX.x0}" y="${S.y(acE)}" width="${S.x(RE) - F.BOX.x0}" ` +
+                  `height="${S.y(pE) - S.y(acE)}" class="area-surplus"/>`),
+            F.curve(acC), F.annot(S.x(228), S.y(T.ac(228)) + 16, '평균비용', { anchor: 'end', size: 10 }),
+            F.curve(mcC, { variant: 'demand' }),
+            F.annot(S.x(56), S.y(T.mc(56)) - 10, '한계비용', { size: 10, tone: 'blue' }),
+            F.line(...demC[0], ...demC[1], { variant: 'supply' }),
+            F.annot(S.x(56), S.y(T.dem(56)) - 10, '수요 = 한계편익', { size: 10, tone: 'red' }),
+            F.guide(a[0], a[1], { xtick: 'R^E', ytick: 'p^E' }),
+            F.dot(a[0], a[1], { label: 'a', lx: 9, ly: 15 }),
+            F.guide(c[0], c[1], { xtick: 'R′', ytick: 'p′' }),
+            F.dot(c[0], c[1], { label: 'c', lx: -14, ly: -8 }),
+            // acᴱ 를 세로축에 찍으면 p′ 과 6px 거리라 겹친다. 점 b 옆에 붙인다
+            F.raw(`<path class="guide" d="M${F.BOX.x0},${S.y(acE)} L${S.x(RE)},${S.y(acE)}"/>`),
+            F.dot(...S.p([RE, acE]), { label: 'b', lx: 9, ly: -8 }),
+            F.annot(S.x(RE) + 24, S.y(acE) + 4, 'ac^E', { size: 10 }),
+          ];
+          F.draw('#f-transit', { axes: { x: '승객수', y: '$' }, parts });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">대중교통에는 규모의 경제가 있어서 평균비용이 내려가고, 한계비용은 그 아래에 있습니다. 효율적인 요금은 수요와 한계비용이 만나는 점 a의 p E입니다. 그런데 그 승객수에서는 평균비용이 요금보다 높으므로 음영만큼 적자가 납니다. 적자를 피하려고 요금을 올리면 편익이 비용보다 큰 승객이 타지 못하게 됩니다. 효율적인 가격이 평균비용보다 낮으므로, 보조금은 효율의 측면에서 정당화됩니다.</aside>
+</section>
+
+<section class="s-split">
+  <h2>지방공공재: 공공재 선택의 원리</h2>
+  <div class="body">
+    <div class="col-l">
+      <p class="emph" style="margin-bottom:6px">공원의 규모를 정하는 세 가지 원리</p>
+      <p class="sub t-red" style="margin-bottom:0">1. 다수결 원칙</p>
+      <p class="hang" style="margin-bottom:6px">결과 = 중위투표자의 선호 (m)<br>선호의 강도가 반영되지 않아 효율적 규모 (e) 와 어긋남</p>
+      <p class="sub t-red" style="margin-bottom:0">2. 응익세 (benefit taxation)</p>
+      <p class="hang" style="margin-bottom:6px">효율적 규모에서의 각자 한계편익만큼 세금을 매김<br>→ 모두가 e 를 선호, 만장일치로 효율적 공급</p>
+      <p class="sub t-red" style="margin-bottom:0">3. 발로 하는 투표 (티부모형)</p>
+      <p class="hang" style="margin-bottom:8px">수요가 같은 사람끼리 자치시를 골라 모임<br>→ 자치시마다 만장일치, 다수결의 비효율 제거</p>
+      <p class="derive t-red hang">→ 다수결은 효율을 담보하지 않는다<span class="concept">한계의 원리</span></p>
+    </div>
+    <div class="col-r">
+      <!-- 12강 덱 #f-park2 에서 옮김 -->
+<svg class="fig" id="f-park2" viewBox="0 0 400 320" style="width:370px" role="img">
+        <title>1인당 세금 20에서 로이스는 6, 매리안은 12, 히람은 22에이커를 선호하고 효율적 규모는 15에이커인 그림</title></svg>
+<script>
+        (function () {
+          const P = window.PARK, F = Fig.withBox({ x0: 52, y0: 270, x1: 340, y1: 30 });
+          const S = F.scale({ x: [0, 25], y: [0, 110] });
+          const mk = (f, a = P.xs, b = P.xe) => { const o = []; for (let i = 0; i <= 60; i++) { const x = a + ((b - a) * i) / 60; o.push([x, f(x)]); } return S.curve(o); };
+          const taxC = S.curve([[0, P.tax], [24, P.tax]]);
+          const C = { mb1: mk(P.mb1), mb2: mk(P.mb2), mb3: mk(P.mb3), msb: mk(P.msb, 2) };
+          const parts = [
+            F.line(S.x(0), S.y(P.mc), S.x(24), S.y(P.mc), { variant: 'supply' }),
+            F.annot(S.x(24), S.y(P.mc) - 7, '한계비용', { anchor: 'end', size: 10, tone: 'red' }),
+            F.line(...taxC[0], ...taxC[1], { variant: 'cap' }),
+            F.annot(S.x(0.6), S.y(P.tax) + 15, '세금', { size: 10 }),
+            F.curve(C.msb),
+            F.annot(S.x(7.5) + 8, S.y(P.msb(7.5)) - 4, '한계 사회적 편익: MSB', { size: 10 }),
+            F.curve(C.mb3, { variant: 'i2' }),
+            F.annot(S.x(16.5), S.y(P.mb3(16.5)) - 8, 'mb₃', { size: 11 }),
+            F.curve(C.mb2, { variant: 'demand' }),
+            F.annot(S.x(P.xe) + 4, S.y(P.mb2(P.xe)) + 10, 'mb₂', { size: 11, tone: 'blue' }),
+            F.curve(C.mb1, { variant: 'i1' }),
+            F.annot(S.x(P.xe) + 4, S.y(P.mb1(P.xe)) + 4, 'mb₁', { size: 11 }),
+          ];
+          // 선호 규모 = 각 mb 와 세금선의 교점 (6 · 12 · 22 가 계산에서 나온다)
+          [[C.mb1, 'a', -12], [C.mb2, 'm', -4], [C.mb3, 'h', 6]].forEach(([c, nm, lx], i) => {
+            const p = Fig.cross(c, taxC);
+            const x = Math.round((p[0] - F.BOX.x0) / (F.BOX.x1 - F.BOX.x0) * 25);
+            parts.push(F.guide(p[0], p[1], i === 0 ? { xtick: String(x), ytick: '20' } : { xtick: String(x), only: 'x' }));
+            parts.push(F.dot(p[0], p[1], { label: nm, lx, ly: -8 }));
+          });
+          const e = Fig.cross(C.msb, S.curve([[0, P.mc], [24, P.mc]]));
+          parts.push(F.guide(e[0], e[1], { xtick: '15', ytick: '60' }));
+          parts.push(F.dot(e[0], e[1], { label: 'e', lx: 5, ly: -8 }));
+          F.draw('#f-park2', { axes: { x: '에이커', y: '$' }, parts });
+        })();
+      </script>
+    </div>
+  </div>
+
+<aside class="notes">11강 지방공공재입니다. 공원 같은 공공재의 규모를 정하는 원리는 세 가지입니다. 첫째는 다수결 원칙입니다. 각자는 자기 세금이 자기 한계편익과 같아지는 규모를 원하고, 두 안씩 투표하면 가운데 있는 중위투표자의 선호 m이 이깁니다. 그런데 다수결은 얼마나 강하게 원하는지를 반영하지 못합니다. 그래서 결과가 한계 사회적 편익과 한계비용이 같아지는 효율적 규모 e와 어긋납니다. 둘째는 응익세입니다. 먼저 효율적 규모 e를 정하고, 그 규모에서 각자의 한계편익만큼을 세금으로 매깁니다. 그러면 모든 사람이 e를 원하게 되어 만장일치로 효율적인 규모가 선택됩니다. 다만 각자의 한계편익은 직접 관찰할 수 없고, 지불용의를 낮춰 말할 유인이 있습니다. 셋째는 발로 하는 투표, 즉 티부모형입니다. 수요가 같은 사람끼리 원하는 자치시를 골라 이주하면, 자치시마다 모두가 같은 수준을 원하게 되어 다수결의 비효율이 사라집니다. 응익세와 티부모형은 다수결의 비효율을 피해 효율적으로 공급하는 두 가지 길입니다.</aside>
+</section>
+
+<section>
+  <h2>교육: 교육생산함수와 교부금</h2>
+  <div class="body tight">
+    <p class="emph" style="margin-bottom:0">학업성취도 = f(H 가정환경, P 또래집단, T 교원 투입, Z 기타 투입)</p>
+    <div class="cols" style="margin-top:0">
+      <div class="col-l" style="flex:0 0 412px">
+        <p class="sub t-red" style="margin-bottom:0">기금교부금: 예산선 평행이동 (소득효과)</p>
+        <svg class="fig" id="f-grant" viewBox="0 0 412 222" style="width:400px;max-height:none" role="img"><title>기금교부금 1,000달러로 예산선이 평행이동해 교육지출이 3,400에서 4,000달러로 느는 그림</title></svg>
+      </div>
+      <div class="col-r">
+        <p class="sub t-red" style="margin-bottom:0">대응교부금: 예산선 회전 (소득 + 대체효과)</p>
+        <svg class="fig" id="f-match" viewBox="0 0 412 222" style="width:400px;max-height:none" role="img"><title>대응교부금으로 예산선이 회전해 교육지출이 3,400에서 4,250달러로 느는 그림</title></svg>
+      </div>
+    </div>
+    <p class="derive t-red" id="d14-grant" style="margin-top:2px">→ 교부금 1달러당 교육지출 증가: 기금 <span data-g="f"></span>달러 · 대응 <span data-g="m"></span>달러 → 대응교부금이 더 효과적</p>
+    <script>
+      (function () {
+        const G = window.GRANT, x0 = G.best(G.Y)[0], xf = G.best(G.Y + G.grant)[0], xm = G.match(G.Y)[0];
+        const per = (d, g) => (d / g).toFixed(1);
+        const el = document.getElementById('d14-grant');
+        el.querySelector('[data-g="f"]').textContent = per(xf - x0, G.grant);
+        el.querySelector('[data-g="m"]').textContent = per(xm - x0, G.matchGrant(G.Y));
+        window.drawGrant('#f-grant', 'found');
+        window.drawGrant('#f-match', 'match');
+      })();
+    </script>
+  </div>
+
+<aside class="notes">12강 교육에서는 학업성취도를 가정환경, 또래집단, 교원 투입, 기타 투입의 함수로 보는 교육생산함수를 다뤘습니다. 교부금의 효과는 예산선으로 봤습니다. 기금교부금은 예산선을 평행이동시키므로 소득효과만 있습니다. 대응교부금은 예산선을 회전시키므로 소득효과와 대체효과가 함께 작용합니다. 교부금 1달러당 교육지출 증가는 기금교부금이 0.6달러, 대응교부금이 1달러입니다. 그래서 대응교부금이 더 효과적입니다.</aside>
+</section>
+
+<section>
+  <h2>범죄: 합리적 범죄자와 처벌의 확실성</h2>
+  <div class="body tight">
+    <p class="emph" style="margin-bottom:0">범죄의 기대효용을 확실성 등가(CE)로 바꿔 합법적 임금과 비교 → CE 가 임금보다 크면 범죄</p>
+    <div class="cols" style="margin-top:0">
+      <div class="col-l" style="flex:0 0 412px">
+        <p class="sub t-red" style="margin-bottom:0">성공확률 하락 → 기대효용 · CE 하락</p>
+        <!-- 13강 덱 #f-eu2 에서 옮김 -->
+<svg class="fig" id="f-eu2" viewBox="0 0 412 262" style="width:400px;max-height:none" role="img">
+          <title>성공 확률이 1/2로 낮아져 기대효용이 105유틸, 확실성 등가가 35달러로 내려가는 그림</title></svg>
+<script>window.drawEU('#f-eu2', { r: 1 / 2, pen: 25, rLabel: 'r₁ = 1/2', box: { x0: 74, y0: 236, x1: 380, y1: 22 }, still: true });</script>
+      </div>
+      <div class="col-r">
+        <p class="sub t-red" style="margin-bottom:0">CE 하락 → 범죄자 감소</p>
+        <!-- 13강 덱 #f-cert 에서 옮김 -->
+<svg class="fig" id="f-cert" viewBox="0 0 412 262" style="width:400px;max-height:none" role="img">
+          <title>범죄의 확실성 등가가 52달러에서 35달러로 내려가 범죄자가 104명에서 70명으로 줄어드는 그림</title></svg>
+<script>window.drawWage('#f-cert', { lines: [{ ce: window.CRIME.ce(), label: '처벌 확률 증가 전', variant: 'demand', tone: 'blue', pt: 'a' },
+          { ce: window.CRIME.ce({ r: 1 / 2 }), label: '처벌 확률 증가 후', pt: 'b' }], box: { x0: 56, y0: 214, x1: 360, y1: 22 }, xmax: 140, ymax: 70 });</script>
+      </div>
+    </div>
+    <p class="derive t-red" style="margin-top:2px">→ 처벌의 확실성과 가혹성, 합법적 임금을 올리는 교육이 모두 범죄를 줄인다<span class="concept">기회비용</span></p>
+  </div>
+
+<aside class="notes">마지막으로 범죄입니다. 합리적 범죄자는 범죄의 기대효용을 확실성 등가로 바꿔 합법적 임금과 비교하고, 확실성 등가가 임금보다 크면 범죄를 택합니다. 처벌의 확실성이 높아져 범죄의 성공확률이 떨어지면 기대효용과 확실성 등가가 낮아지고, 범죄자가 줄어듭니다. 그래서 처벌의 확실성과 가혹성, 그리고 합법적 임금을 올리는 교육이 모두 범죄를 줄입니다. 범죄의 기회비용이 합법적 임금이라는 점에서, 2강의 기회비용 개념이 여기서 다시 쓰였습니다.</aside>
+</section>
+
+<!-- ══ 한 학기의 지도 (일러스트) — 2026-12-02 교수 요청. 강 번호는 둘째 장 「한 학기의 지도」 표와 같다 ══ -->
+<section>
+  <h2>한 학기의 지도: 한눈에 다시 보기</h2>
+  <div class="body tight">
+    <svg class="fig" id="f-semester" viewBox="0 0 848 392" style="width:800px;max-height:none;display:block;margin:0 auto" role="img">
+      <title>한 학기를 도시 하나의 단면으로 그린 일러스트. 왼쪽 항구와 공장, 모여 있는 기업, 크기가 다른 도시들이 1편 도시의 생성(2~4강)이고, 가운데 도심에서 멀어질수록 낮아지는 건물과 지대곡선이 2편 도시 안의 시장(5~7강), 오른쪽 주거지·주택·버스·공원·학교가 3편 도시 정책(8~12강)이다. 맨 아래 노선에 여섯 개념이 놓여 있다</title></svg>
+  </div>
+  <script>
+    (function () {
+      const RED = 'var(--brand-crimson)', BLUE = 'var(--accent-blue)', GREEN = 'var(--accent-green)',
+            INK = 'var(--ink)', INK2 = 'var(--ink-2)', MUTED = 'var(--muted)', GUIDE = 'var(--guide)', RULE = 'var(--rule)';
+      const SW = 1.1;                         // 모든 윤곽선의 굵기
+      const G = 168;                          // 땅 높이
+      const f = (v) => Math.round(v * 10) / 10;
+      const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const t = (x, y, str, size, fill, o = {}) =>
+        `<text${o.cls ? ` class="${o.cls}"` : ''} x="${f(x)}" y="${f(y)}" style="font-size:${size}px;fill:${fill}` +
+        `${o.w ? ';font-weight:' + o.w : ''}${o.a ? ';text-anchor:' + o.a : ''}">${esc(str)}</text>`;
+      const box = (x, y, w, h, fill = '#FFF', op = 1, stroke = INK2) =>
+        `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" fill-opacity="${op}" stroke="${stroke}" stroke-width="${SW}" stroke-linejoin="round"/>`;
+      const tint = (x, y, w, h, fill, op) =>
+        `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" fill-opacity="${op}"/>`;
+      const path = (d, fill = 'none', o = {}) =>
+        `<path d="${d}" fill="${fill}" fill-opacity="${o.op ?? 1}" stroke="${o.stroke ?? INK2}" stroke-width="${o.sw ?? SW}" ` +
+        `stroke-linejoin="round" stroke-linecap="round"${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}${o.end ? ` marker-end="url(#${o.end})"` : ''}/>`;
+
+      /* ── 번호표: 원 + 아래로 내린 가는 줄. 그림과 목록이 같은 표를 쓴다 ── */
+      const disc = (x, y, n, c) => `<circle cx="${f(x)}" cy="${f(y)}" r="9" fill="${c}"/>` +
+        t(x, y + 3.8, String(n), 10.5, '#FFF', { w: 700, a: 'middle', cls: 'on-dark' });
+      const PIN_Y = 90;                       // 번호표를 한 줄에 맞춘다
+      const pin = (x, to, n, c, y = PIN_Y) =>
+        `<path d="M${f(x)},${y + 9} L${f(x)},${f(to)}" stroke="${c}" stroke-width="1"/>` +
+        `<circle cx="${f(x)}" cy="${f(to)}" r="1.6" fill="${c}"/>` + disc(x, y, n, c);
+
+      /* ── 건물 · 집 · 나무 ── */
+      const building = (x, w, h, o = {}) => {            // x = 왼쪽, 땅 위에 선다
+        let g = box(x, G - h, w, h);
+        const cols = Math.max(1, Math.floor((w - 3) / 5)), m = (w - (cols * 5 - 2)) / 2;
+        for (let yy = G - h + 4; yy <= G - 7; yy += 6)
+          for (let k = 0; k < cols; k++) g += tint(x + m + k * 5, yy, 3, 3, o.win ?? BLUE, 0.42);
+        if (o.cap) g += box(x + w / 2 - o.cap / 2, G - h - 4, o.cap, 4);
+        return g;
+      };
+      const house = (x, w, o = {}) => {                  // 벽 + 맞배지붕 + 문
+        const wall = o.wall ?? w * 0.6, roof = o.roof ?? w * 0.45, y0 = o.y ?? G;
+        return box(x, y0 - wall, w, wall) +
+          path(`M${f(x - 2)},${f(y0 - wall)} L${f(x + w / 2)},${f(y0 - wall - roof)} L${f(x + w + 2)},${f(y0 - wall)} Z`, o.c ?? RED, { op: o.op ?? 0.7 }) +
+          tint(x + w / 2 - w * 0.11, y0 - wall * 0.6, w * 0.22, wall * 0.6, INK2, 0.75);
+      };
+      const tree = (x, r, trunk = 8) =>
+        `<path d="M${x},${G} L${x},${f(G - trunk - r * 0.4)}" stroke="${INK2}" stroke-width="1.6" stroke-linecap="round"/>` +
+        `<circle cx="${x}" cy="${f(G - trunk - r)}" r="${r}" fill="${GREEN}" fill-opacity="0.5" stroke="${INK2}" stroke-width="${SW}"/>`;
+
+      let s = '';
+
+      /* ── 먼 배경: 낮은 언덕과 구름 ── */
+      s += `<path d="M84,${G} Q150,${G - 46} 222,${G - 20} Q262,${G - 6} 300,${G} Z" fill="${GREEN}" fill-opacity="0.09"/>`;
+      s += `<path d="M506,${G} Q560,${G - 16} 610,${G - 30} Q668,${G - 46} 722,${G - 28} Q790,${G - 58} 848,${G - 36} L848,${G} Z" fill="${GREEN}" fill-opacity="0.09"/>`;
+      const cloud = (x, y, k = 1) => `<path d="M${x},${y} h${30 * k} a${6 * k},${6 * k} 0 0 0 ${-3 * k},${-10 * k} a${9 * k},${9 * k} 0 0 0 ${-16 * k},${-3 * k} a${6.5 * k},${6.5 * k} 0 0 0 ${-11 * k},${5 * k} a${4.2 * k},${4.2 * k} 0 0 0 0,${8 * k} Z" fill="#FFF" stroke="${GUIDE}" stroke-width="${SW}" stroke-linejoin="round"/>`;
+      s += cloud(196, 44) + cloud(560, 36, 1.15) + cloud(742, 58, 0.85);
+
+      /* ── 땅: 왼쪽 끝은 바다, 나머지는 도로 ── */
+      const QUAY = 60, ROAD = 12;
+      s += tint(0, G + 2, QUAY, ROAD - 2, BLUE, 0.16);
+      s += tint(QUAY, G, 848 - QUAY, ROAD, RULE, 1);
+      s += path(`M${QUAY},${G} L848,${G}`);
+      s += path(`M${QUAY},${G} L${QUAY},${G + ROAD}`);
+
+      /* ════ 1편 — 2강: 항구(교역)와 공장 ════ */
+      // 배
+      s += path(`M6,${G - 7} L50,${G - 7} L45,${G + 7} L12,${G + 7} Z`, '#FFF');
+      s += tint(8, G + 2.6, 41, 4.4, BLUE, 0.16);
+      s += box(10, G - 19, 8, 12) + box(12, G - 24, 3, 5, INK2, 0.75);
+      [[21, 0, RED], [30, 0, BLUE], [39, 0, RED], [25.5, 1, BLUE], [34.5, 1, RED]].forEach(([x, r, c]) => {
+        s += box(x, G - 13 - r * 6, 8, 6, c, 0.55);
+      });
+      s += path(`M0,${G + 2} q3.75,-2.4 7.5,0 M50,${G + 2} q2.5,-2 5,0 t5,0`, 'none', { stroke: BLUE });
+      // 크레인
+      s += path(`M63,${G} L66,${G - 44} M73,${G} L70,${G - 44} M64.4,${G - 20} L71.6,${G - 20} M65.2,${G - 32} L70.8,${G - 32}`);
+      s += path(`M32,${G - 44} L80,${G - 44} M68,${G - 54} L34,${G - 44} M68,${G - 54} L80,${G - 44} M68,${G - 54} L68,${G - 44}`);
+      s += path(`M38,${G - 44} L38,${G - 34}`, 'none', { sw: 0.8 }) + box(34, G - 34, 8, 6, RED, 0.55);
+      // 공장
+      s += path(`M88,${G} L88,${G - 25} L102,${G - 36} L102,${G - 25} L116,${G - 36} L116,${G - 25} L130,${G - 36} L130,${G} Z`, '#FFF');
+      [92.5, 106.5, 120.5].forEach((x) => { s += tint(x, G - 17, 5, 5, BLUE, 0.42); });
+      s += tint(105, G - 8, 8, 8, INK2, 0.75);
+      s += box(134, G - 58, 7, 58);
+      s += tint(134.6, G - 53, 5.8, 3, RED, 0.7);
+      [[144, G - 64, 3.5], [151, G - 70, 4.5], [160, G - 76, 5.5]].forEach(([x, y, r]) => {
+        s += `<circle cx="${x}" cy="${y}" r="${r}" fill="${MUTED}" fill-opacity="0.28"/>`;
+      });
+      s += pin(68, G - 57, 2, RED);
+
+      /* ════ 1편 — 3강: 한곳에 모인 기업 ════ */
+      s += path(`M158,${G} L158,${G - 38} Q158,${G - 64} 184,${G - 64} Q210,${G - 64} 210,${G - 38} L210,${G}`, RED, { op: 0.08, stroke: RED, dash: '3 3', sw: 1 });
+      [[163, 10, 36], [174, 10, 52], [185, 10, 43], [196, 10, 31]].forEach(([x, w, h]) => { s += building(x, w, h); });
+      s += pin(184, G - 67, 3, RED);
+
+      /* ════ 1편 — 4강: 작은 도시 · 중간 도시 · 큰 도시 ════ */
+      s += house(221, 10);
+      s += building(237, 7, 16) + building(245, 8, 24);
+      s += building(259, 6, 24) + building(266, 8, 42, { cap: 4 }) + building(275, 6, 30);
+      s += pin(249, G - 29, 4, RED);
+
+      /* ════ 2편 — 도심에서 멀어질수록 낮아지는 건물. 높이는 지대와 같은 함수에서 나온다 ════ */
+      const CX = 404;
+      const rent = (d) => Math.exp(-Math.abs(d) / 48);
+      const hgt = (d) => 6 + 100 * rent(d);
+      s += building(CX - 11, 22, hgt(0), { cap: 8 });
+      s += path(`M${CX},${f(G - hgt(0) - 4)} L${CX},${f(G - hgt(0) - 12)}`);
+      [21, 39, 57, 75].forEach((d) => [-1, 1].forEach((sg) => { s += building(CX + sg * d - 8, 16, hgt(d)); }));
+      [93, 109].forEach((d) => [-1, 1].forEach((sg) => { s += house(CX + sg * d - 6.5, 13, { c: BLUE, op: 0.55 }); }));
+      // 6강: 입찰지대곡선 — 건물 높이 함수를 오른쪽으로 8, 위로 6 옮긴 것
+      const env = (d) => G - (12 + 100 * rent(d - 8));
+      let dEnv = '';
+      for (let d = 13; d <= 118; d += 3) dEnv += `${d === 13 ? 'M' : 'L'}${f(CX + d)},${f(env(d))} `;
+      s += path(dEnv, 'none', { stroke: BLUE, sw: 1.8 });
+      // 7강: 집에서 도심으로 가는 통근
+      s += path(`M${CX - 112},${G + ROAD / 2} L${CX - 16},${G + ROAD / 2}`, 'none', { stroke: BLUE, sw: 1.3, end: 'ah-blue' });
+      s += path(`M${CX + 112},${G + ROAD / 2} L${CX + 16},${G + ROAD / 2}`, 'none', { stroke: BLUE, sw: 1.3, end: 'ah-blue' });
+      s += pin(CX, G - hgt(0) - 15, 5, BLUE, 24);
+      s += pin(CX + 72, env(72) - 3, 6, BLUE);
+      s += pin(CX - 101, G - 17, 7, BLUE);
+
+      /* ════ 3편 — 8강: 용도를 나눈 주거지 ════ */
+      s += `<rect x="536" y="${G - 34}" width="68" height="34" rx="3" fill="${GREEN}" fill-opacity="0.08" stroke="${GREEN}" stroke-width="1" stroke-dasharray="3 3"/>`;
+      [542, 562, 582].forEach((x) => { s += house(x, 16); });
+      s += pin(570, G - 37, 8, GREEN);
+
+      /* ════ 3편 — 9강: 큰 집에서 작은 집으로 (여과) ════ */
+      s += house(618, 28);
+      s += house(662, 16);
+      s += path(`M634,${G - 36} Q652,${G - 52} 668,${G - 24}`, 'none', { stroke: GREEN, sw: 1.3, end: 'ah-green' });
+      s += pin(652, G - 47, 9, GREEN);
+
+      /* ════ 3편 — 10강: 버스 ════ */
+      s += `<rect x="692" y="${G - 26}" width="48" height="23" rx="4" fill="#FFF" stroke="${INK2}" stroke-width="${SW}"/>`;
+      s += tint(692.6, G - 11, 46.8, 3.5, GREEN, 0.5);
+      [0, 1, 2, 3].forEach((k) => { s += box(696.5 + k * 10.3, G - 22.5, 8, 8, BLUE, 0.3); });
+      [703, 729].forEach((x) => { s += `<circle cx="${x}" cy="${G - 3.5}" r="3.9" fill="${INK2}"/><circle cx="${x}" cy="${G - 3.5}" r="1.4" fill="#FFF"/>`; });
+      s += path(`M749,${G} L749,${G - 28}`) + box(745, G - 36, 8, 8, GREEN, 0.5);
+      s += pin(716, G - 29, 10, GREEN);
+
+      /* ════ 3편 — 11강: 공원 ════ */
+      s += tree(764, 8, 8) + tree(780, 11, 12) + tree(796, 7, 7);
+      s += pin(780, G - 37, 11, GREEN);
+
+      /* ════ 3편 — 12강: 학교와 파출소 ════ */
+      s += box(808, G - 22, 24, 22);
+      s += path(`M805,${G - 22} L820,${G - 33} L835,${G - 22} Z`, RED, { op: 0.7 });
+      [811, 824].forEach((x) => { s += tint(x, G - 17, 5, 5, BLUE, 0.42); });
+      s += tint(817.5, G - 9, 5, 9, INK2, 0.75);
+      s += path(`M820,${G - 33} L820,${G - 46}`) + path(`M820,${G - 46} L828,${G - 43.5} L820,${G - 41} Z`, RED, { stroke: RED });
+      s += box(837, G - 16, 11, 16);
+      s += tint(839.5, G - 12, 6, 5, BLUE, 0.42);
+      s += `<circle cx="842.5" cy="${G - 19}" r="2.6" fill="${BLUE}" stroke="${INK2}" stroke-width="0.8"/>`;
+      s += pin(834, G - 30, 12, GREEN);
+
+      /* 도로 중앙선 (통근 화살표가 지나는 2편 구간은 비운다) */
+      s += path(`M${QUAY + 8},${G + ROAD / 2} L${CX - 124},${G + ROAD / 2} M${CX + 124},${G + ROAD / 2} L844,${G + ROAD / 2}`, 'none', { stroke: '#FFF', sw: 1.2, dash: '6 6' });
+
+      /* ── 세 편의 이름과 강의 목록: 그림 바로 아래, 같은 가로 범위에 ── */
+      const PARTS = [
+        { x0: 0, x1: 282, c: RED, no: '1편', name: '도시의 생성', sub: '왜 모이고, 얼마나 커지는가',
+          cols: [[0, [[2, '교역도시와 공장도시', '비교우위 · 규모의 경제'],
+                      [3, '집적의 경제', '군집규모 · 기업 입지'],
+                      [4, '도시규모와 위계', '도시효용곡선 · 내쉬균형']]]] },
+        { x0: 290, x1: 518, c: BLUE, no: '2편', name: '도시 안의 시장', sub: '임금과 땅값은 어떻게 정해지는가',
+          cols: [[0, [[5, '도시노동시장', '수요 증가와 승수 · 잉여의 원칙'],
+                      [6, '입찰지대와 주택가격', '접근성이 땅값과 밀도를 정한다'],
+                      [7, '단일도심 · 일반균형', '토지시장과 노동시장을 함께']]]] },
+        { x0: 532, x1: 848, c: GREEN, no: '3편', name: '도시 정책', sub: '시장이 실패하는 자리에 정부가 들어온다',
+          cols: [[0, [[8, '토지이용정책', '주거지 분리 · 개발제한'],
+                      [9, '주택과 공공정책', '여과 · 공급 vs. 수요정책'],
+                      [10, '도시교통', '혼잡세 · 대중교통 가격']]],
+                 [166, [[11, '지방공공재', '다수결 · 응익세 · 티부'],
+                        [12, '교육과 범죄', '교부금 · 처벌의 확실성']]]] },
+      ];
+      const BR = G + 26;
+      PARTS.forEach((p) => {
+        s += path(`M${p.x0},${BR - 5} L${p.x0},${BR} L${p.x1},${BR} L${p.x1},${BR - 5}`, 'none', { stroke: p.c, sw: 1.6 });
+        s += t(p.x0, BR + 21, p.no, 14, p.c, { w: 700 });
+        s += t(p.x0 + 27, BR + 21, p.name, 14, INK, { w: 700 });
+        s += t(p.x0, BR + 36, p.sub, 10.5, MUTED);
+        p.cols.forEach(([dx, rows]) => rows.forEach(([n, a, b], k) => {
+          const y = BR + 62 + k * 29;
+          s += disc(p.x0 + dx + 9, y - 1, n, p.c);
+          s += t(p.x0 + dx + 25, y - 3, a, 12, INK, { w: 700 });
+          s += t(p.x0 + dx + 25, y + 10, b, 10.5, INK2);
+        }));
+      });
+
+      /* ── 맨 아래: 여섯 개념은 세 편을 모두 지나는 노선 ── */
+      const LY = 355, TOOLS = ['기회비용', '한계의 원리', '내쉬균형', '비교정학', '파레토 효율성', '자기-강화적 변화'];
+      s += t(0, LY - 3, '모든 강의에서', 11.5, RED, { w: 700 });
+      s += t(0, LY + 12, '쓴 여섯 도구', 11.5, RED, { w: 700 });
+      const LX0 = 104, LX1 = 848, step = (LX1 - LX0 - 110) / (TOOLS.length - 1);
+      s += path(`M${LX0},${LY} L${LX1},${LY}`, 'none', { stroke: RED, sw: 3 });
+      TOOLS.forEach((k, i) => {
+        const x = LX0 + 50 + i * step;
+        s += `<circle cx="${f(x)}" cy="${LY}" r="5.5" fill="#FFF" stroke="${RED}" stroke-width="2"/>`;
+        s += t(x, LY + 23, k, 12, INK, { w: 700, a: 'middle' });
+      });
+
+      Fig.draw('#f-semester', { parts: [Fig.raw(s)], check: false });
+    })();
+  </script>
+
+<aside class="notes">마지막으로 한 학기를 그림 한 장으로 다시 보겠습니다. 도시 하나를 옆에서 본 그림이고, 번호는 강 번호입니다. 왼쪽은 1편, 도시의 생성입니다. 2번의 항구와 공장은 2강의 교역도시와 공장도시입니다. 비교우위와 규모의 경제로 도시가 왜 생기는지 보았습니다. 3번은 건물이 한곳에 모여 있는 모습으로, 3강 집적의 경제입니다. 4번은 작은 도시, 중간 도시, 큰 도시가 나란히 있는 모습으로, 4강 도시규모와 위계입니다. 가운데는 2편, 도시 안의 시장입니다. 5번이 가리키는 도심은 일자리가 모인 곳으로, 5강 도시노동시장에서 임금과 고용이 정해지는 원리를 배웠습니다. 6번의 파란 곡선은 6강의 입찰지대입니다. 도심에서 멀어질수록 지대가 낮아지고 건물도 함께 낮아집니다. 접근성이 땅값과 밀도를 정한다는 내용입니다. 7번은 도시 가장자리의 집과 도심으로 향하는 화살표입니다. 7강에서 토지시장과 노동시장을 함께 보는 단일도심 모형과 일반균형을 배웠습니다. 오른쪽은 3편, 도시 정책입니다. 8번은 점선으로 둘러싼 주거지로 8강 토지이용정책, 9번은 큰 집에서 작은 집으로 넘어가는 화살표로 9강 주택의 여과와 주택정책입니다. 10번 버스는 10강 도시교통, 11번 공원은 11강 지방공공재, 12번 학교와 파출소는 12강 교육과 범죄입니다. 시장이 실패하는 자리에 정부가 어떻게 들어오는지를 보았습니다. 그리고 맨 아래 줄의 여섯 개념, 기회비용, 한계의 원리, 내쉬균형, 비교정학, 파레토 효율성, 자기 강화적 변화는 세 편 모두에서 쓴 도구입니다. 시험을 준비할 때 이 그림의 번호를 하나씩 짚으면서 그 강의의 질문과 답을 스스로 말해 보시기 바랍니다.</aside>
+</section>
+
+<!-- ══ 마무리 ════════════════════════════════════════════════ -->
+<section class="s-closing">
+  <p class="qa" style="font-size:30px">한 학기 동안 모두 고생 많으셨습니다</p>
+  <div class="qa-rule"></div>
+  <p class="contact">권규상 <span class="en">Kyusang Kwon</span><br>
+    <span class="en">(kyusang.kwon@chungbuk.ac.kr)</span></p>
+
+<aside class="notes">이것으로 한 학기 강의를 모두 정리했습니다. 한 학기 동안 모두 고생 많으셨습니다.</aside>
+</section>
+
+</div></div>
+
+<script src="../../_shared/vendor/reveal/reveal.js"></script>
+<script src="../../_shared/vendor/reveal/plugin/notes.js"></script>
+<script src="../../_shared/vendor/reveal/plugin/math.js"></script>
+<script src="../../_shared/js/deck-init.js"></script>
+</body>
+</html>

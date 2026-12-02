@@ -1,0 +1,1500 @@
+<!doctype html>
+<!--
+  13강 처방적 분석: 공간최적화방법 — 특강(한국교육개발원 김지우 부연구위원) 발표 자료를 옮긴 것.
+  원본: source/261130공간최적화.pptx · .pdf (124쪽). 문구는 고치지 않았다.
+  원본 쪽 크기 960×540pt 가 강의노트 좌표와 같아 요소 위치를 그대로 옮겼다(.pp 안 절대배치).
+  수식 없는 글상자와 표는 HTML, 그림·수식·도형 무리는 원본 PDF 렌더에서 잘라 assets/l13/ 에 두었다.
+  원본 큰 제목(장 이름)을 h2 로, ❑ 소제목을 .psub 로, 우상단 문헌 표기를 .pcite 로 옮겼다.
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>13강. 처방적 분석: 공간최적화방법</title>
+
+  <link rel="stylesheet" href="../../_shared/vendor/reveal/reset.css">
+  <link rel="stylesheet" href="../../_shared/vendor/reveal/reveal.css">
+  <link rel="stylesheet" href="../../_shared/theme/tokens.css">
+  <link rel="stylesheet" href="../../_shared/theme/cbnu.css">
+  <link rel="stylesheet" href="../../_shared/theme/components.css">
+  <link rel="stylesheet" href="../../_shared/theme/print.css">
+<style>
+  /* 원본 배치를 그대로 옮기는 판 */
+  .pp { position: absolute; left: 0; top: 0; width: 960px; height: 540px; pointer-events: none; }
+  .pp > * { position: absolute; margin: 0; pointer-events: auto; }
+    .pp .psub, .pp .ptx, .pp .ptb { z-index: 2; }
+  .pp .psub { font-size: 17px; font-weight: 700; color: var(--brand-crimson); white-space: nowrap; }
+  .pp .ptx p { position: relative; margin: 0; color: var(--ink-2); letter-spacing: -0.02em; break-inside: avoid; }
+  .pp .ptx .bu { position: absolute; top: 0; color: var(--ink-2); }
+  .pp .pimg { object-fit: contain; }
+  .pp .ptb table { border-collapse: collapse; table-layout: fixed; }
+  .reveal .pp .ptb td { padding: 3px 6px; line-height: 1.3; border: 1px solid var(--rule); vertical-align: middle; }
+  .reveal .pcite { position: absolute; right: var(--gutter-r); top: 26px; margin: 0; font-size: 12px; color: var(--muted); }
+  .reveal h2.long { font-size: 24px; top: 66px; }
+  .toc { position: absolute; left: 56px; top: 150px; width: 848px; display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 24px; }
+  .toc ol { margin: 0; padding: 0; list-style: none; }
+  .toc li { font-size: 17px; font-weight: 700; color: var(--ink); margin-bottom: 18px; line-height: 1.35; }
+  .toc li span { color: var(--brand-crimson); margin-right: 6px; }
+  .s-cover .presenter { position: absolute; left: var(--gutter-l); top: 400px; margin: 0; font-size: 17px; font-weight: 700; line-height: 1.6; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+  <!-- 원본 1쪽 -->
+  <section class="s-cover">
+    <img class="cover-logo" src="../../_shared/img/cbnu-logo.jpg" alt="충북대학교">
+    <p class="cover-label" data-course-label>&nbsp;</p>
+    <h1>도시를 설계하는 데이터 사이언스:<br>공간최적화의 원리와 활용</h1>
+    <p class="cover-date" data-course-date>&nbsp;</p>
+    <p class="presenter">한국교육개발원 교육시설·환경연구센터<br>김지우 부연구위원</p>
+  </section>
+
+  <!-- 원본 2쪽 -->
+  <section>
+    <h2>목차</h2>
+    <div class="toc"><ol><li><span>1.</span>경영 과학</li><li><span>2.</span>선형 계획법</li><li><span>3.</span>정수 선형 계획법</li></ol><ol><li><span>4.</span>공간 최적화</li><li><span>5.</span>공간 최적화의 고유성</li><li><span>6.</span>공간적 추상화</li><li><span>7.</span>공간 최적화 모델의 구조</li></ol><ol><li><span>8.</span>적합도 평가 모델</li><li><span>9.</span>커버리지 모델</li><li><span>10.</span>분산 모델</li><li><span>11.</span>입지 할당 모델</li><li><span>12.</span>경로 설정 모델</li></ol><ol><li><span>13.</span>최적화 모델의 복잡성</li><li><span>14.</span>공간 최적화 모델의 풀이</li><li><span>15.</span>공간 최적화 모델 풀이를 위한 Gurobi 활용</li><li><span>16.</span>사례 연구</li></ol></div>
+  </section>
+
+  <!-- 원본 3쪽 -->
+  <section class="s-pp">
+    <h2>1. 경영 과학</h2>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">경영학</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:852.6px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">조직이 보유한 자원을 효율적으로 활용하여 목표를 달성하는 방법을 연구하는 학문</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px"> 경영학의 </span><span style="font-size:20.0px">6</span><span style="font-size:20.0px">기능</span><span style="font-size:20.0px">:</span><span style="font-size:20.0px"> 생산관리</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">조직관리</span><span style="font-size:20.0px">(</span><span style="font-size:20.0px">인사</span><span style="font-size:20.0px">), </span><span style="font-size:20.0px">회계학</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">재무관리</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">마케팅</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">정보 시스템</span></p>
+<p style="font-size:16.0px;line-height:1.80;padding-left:54.0px;margin-top:5.0px"><span class="bu" style="left:36.0px;font-size:.8em;top:.15em">•</span><span style="font-size:16.0px">어떤 상품을 생산할 것인가</span><span style="font-size:16.0px">?</span></p>
+<p style="font-size:16.0px;line-height:1.80;padding-left:54.0px;margin-top:5.0px"><span class="bu" style="left:36.0px;font-size:.8em;top:.15em">•</span><span style="font-size:16.0px">인력을 어떻게 배치할 것인가</span><span style="font-size:16.0px">?</span></p>
+<p style="font-size:16.0px;line-height:1.80;padding-left:54.0px;margin-top:5.0px"><span class="bu" style="left:36.0px;font-size:.8em;top:.15em">•</span><span style="font-size:16.0px">예산을 어디에 우선 투입할 것인가</span><span style="font-size:16.0px">?</span></p>
+<p style="font-size:16.0px;line-height:1.80;padding-left:54.0px;margin-top:5.0px"><span class="bu" style="left:36.0px;font-size:.8em;top:.15em">•</span><span style="font-size:16.0px">어떤 시설을 어디에 설치할 것인가</span><span style="font-size:16.0px">?</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 4쪽 -->
+  <section class="s-pp">
+    <h2>1. 경영 과학</h2>
+    <div class="pp">
+<p class="psub" style="left:59.7px;top:124.0px">경영 과학(Management Science)</p>
+<img class="pimg" src="../assets/l13/s004-1.png" alt="" style="left:101.2px;top:142.3px;width:815.9px;height:356.6px">
+    </div>
+  </section>
+  <!-- 원본 5쪽 -->
+  <section class="s-pp">
+    <h2>1. 경영 과학</h2>
+    <div class="pp">
+<p class="psub" style="left:65.8px;top:124.0px">경영 과학의 시작</p>
+<div class="ptx" style="left:107.7px;top:186.9px;width:798.9px">
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">2</span><span style="font-size:18.7px">차 세계대전의 군사적 활동</span></p>
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">전쟁에서의 다양한 군사적 작전 시 제한된 자원을 효율적으로 분배하는 과정 필요</span><span style="font-size:18.7px">. </span><span style="font-size:18.7px">이러한 과정에서 군사적 작전</span><span style="font-size:18.7px">(operation)</span><span style="font-size:18.7px">에 대한 연구</span><span style="font-size:18.7px">(research) </span><span style="font-size:18.7px">수요 증가</span></p>
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">함대의 </span><span style="font-size:18.7px">순양작전과</span><span style="font-size:18.7px"> </span><span style="font-size:18.7px">대잠수함</span><span style="font-size:18.7px"> 작전을 효율적으로 수행하는 것에 대한 연구</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">아일랜드 </span><span style="font-size:18.7px">캠패인</span><span style="font-size:18.7px"> 등을 통해서 </span><span style="font-size:18.7px">OR</span><span style="font-size:18.7px">이 전쟁 승리를 위한 주요 연구 방법으로 자리 잡음</span></p>
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">전쟁에서의 </span><span style="font-size:18.7px">OR</span><span style="font-size:18.7px">의 성공은 세계 대전이 끝난 후 군대 조직 밖에서도 </span><span style="font-size:18.7px">OR</span><span style="font-size:18.7px">을 활용하고자 하는 노력으로 이어짐</span></p>
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">산업의 부흥이 진행되면서 조직의 전문화와 </span><span style="font-size:18.7px">복잡화로</span><span style="font-size:18.7px"> 인해 발생하는 문제들이 산업 전선 전면에 등장</span><span style="font-size:18.7px">. </span><span style="font-size:18.7px">이를 </span><span style="font-size:18.7px">OR</span><span style="font-size:18.7px">을 활용하여 해결하려는 노력이 경영 과학의 발전으로 이어짐</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 6쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:65.8px;top:124.0px">선형 계획법(Linear Programming)</p>
+<div class="ptx" style="left:107.7px;top:186.9px;width:809.2px">
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">의사결정변수가 </span><span style="font-size:18.7px">연속형인</span><span style="font-size:18.7px"> 최적화 </span><span style="font-size:18.7px">방법선형</span><span style="font-size:18.7px"> 계획법</span><span style="font-size:18.7px">. </span><span style="font-size:18.7px">의사결정변수가 </span><span style="font-size:18.7px">실수값</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">즉 연속적인 값을 가질 수 있음</span><span style="font-size:18.7px">.</span><span style="font-size:18.7px"> 예를 들어 생산량</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">배분량</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">비용</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">시간 등을 </span><span style="font-size:18.7px">3.5, 10.2</span><span style="font-size:18.7px">처럼 연속적인 수치로 표현할 수 있음</span></p>
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">목적함수와</span><span style="font-size:18.7px"> 제약조건이 모두 선형식으로 구성됨</span></p>
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">최대화하거나 최소화하려는 </span><span style="font-size:18.7px">목적함수와</span><span style="font-size:18.7px"> 이를 제한하는 제약조건이 모두 </span><span style="font-size:18.7px">1</span><span style="font-size:18.7px">차식</span><span style="font-size:18.7px"> 형태로 표현</span><span style="font-size:18.7px">. </span><span style="font-size:18.7px">즉 변수 간 곱이나 </span><span style="font-size:18.7px">제곱항</span><span style="font-size:18.7px"> 없이</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">각 변수에 계수를 곱한 값들의 합으로 구성</span></p>
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">제한된 자원 안에서 최적의 해를 찾는 방법</span></p>
+<p style="font-size:18.7px;line-height:1.80;padding-left:16.9px;margin-top:9.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.7px">예산</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">인력</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">시간</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">시설 수</span><span style="font-size:18.7px">, </span><span style="font-size:18.7px">공급량 등 제한된 조건을 만족하면서 비용을 최소화하거나 편익을 최대화하는 해를 찾는 데 활용</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 7쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:109.1px;top:124.0px">문제 해결을 위한 모델 구축: 그릇 공장</p>
+<img class="pimg" src="../assets/l13/s007-1.png" alt="" style="left:481.8px;top:169.2px;width:396.2px;height:329.6px">
+<div class="ptb" style="left:133.8px;top:257.7px"><table class="tbl ptbl" style="font-size:16.8px;width:333.0px"><colgroup><col style="width:83.2px"><col style="width:83.2px"><col style="width:83.2px"><col style="width:83.2px"></colgroup><tr><td rowspan="2" style="text-align:center"><span style="font-size:20.0px">생산 품목</span></td><td colspan="3" style="text-align:center"><span style="font-size:20.0px">필요 자원</span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">노동력</span><br><span style="font-size:20.0px">(</span><span style="font-size:20.0px">시간</span><span style="font-size:20.0px">/</span><span style="font-size:20.0px">단위</span><span style="font-size:20.0px">)</span></td><td style="text-align:center"><span style="font-size:20.0px">진흙</span><br><span style="font-size:20.0px">(</span><span style="font-size:20.0px">lb</span><span style="font-size:20.0px">/</span><span style="font-size:20.0px">단위</span><span style="font-size:20.0px">)</span></td><td style="text-align:center"><span style="font-size:20.0px">이윤</span><br><span style="font-size:20.0px">($/</span><span style="font-size:20.0px">단위</span><span style="font-size:20.0px">)</span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">Bowl</span></td><td style="text-align:center"><span style="font-size:20.0px">1</span></td><td style="text-align:center"><span style="font-size:20.0px">4</span></td><td style="text-align:center"><span style="font-size:20.0px">40</span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">Mug</span></td><td style="text-align:center"><span style="font-size:20.0px">2</span></td><td style="text-align:center"><span style="font-size:20.0px">3</span></td><td style="text-align:center"><span style="font-size:20.0px">50</span></td></tr></table></div>
+<div class="ptx" style="left:146.5px;top:180.3px;width:336.1px">
+<p style="font-size:16.8px;line-height:1.80;padding-left:15.1px;margin-top:8.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.8px">이윤을 최대화하기 위한 생산 품목별 생산량은 각각 몇 개인가</span><span style="font-size:16.8px">?</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 8쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:44.2px;top:124.0px">문제 해결을 위한 모델 구축: 그릇 공장</p>
+<img class="pimg" src="../assets/l13/s008-1.png" alt="" style="left:526.3px;top:189.2px;width:414.3px;height:309.8px">
+<div class="ptb" style="left:42.8px;top:236.0px"><table class="tbl ptbl" style="font-size:19.7px;width:408.4px"><colgroup><col style="width:102.1px"><col style="width:102.1px"><col style="width:102.1px"><col style="width:102.1px"></colgroup><tr><td rowspan="2" style="text-align:center"><span style="font-size:20.0px">생산 품목</span></td><td colspan="3" style="text-align:center"><span style="font-size:20.0px">필요 자원</span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">노동력</span><br><span style="font-size:20.0px">(</span><span style="font-size:20.0px">시간</span><span style="font-size:20.0px">/</span><span style="font-size:20.0px">단위</span><span style="font-size:20.0px">)</span></td><td style="text-align:center"><span style="font-size:20.0px">진흙</span><br><span style="font-size:20.0px">(</span><span style="font-size:20.0px">lb</span><span style="font-size:20.0px">/</span><span style="font-size:20.0px">단위</span><span style="font-size:20.0px">)</span></td><td style="text-align:center"><span style="font-size:20.0px">이윤</span><br><span style="font-size:20.0px">($/</span><span style="font-size:20.0px">단위</span><span style="font-size:20.0px">)</span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">Bowl</span></td><td style="text-align:center"><span style="font-size:20.0px">1</span></td><td style="text-align:center"><span style="font-size:20.0px">4</span></td><td style="text-align:center"><span style="font-size:20.0px">40</span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">Mug</span></td><td style="text-align:center"><span style="font-size:20.0px">2</span></td><td style="text-align:center"><span style="font-size:20.0px">3</span></td><td style="text-align:center"><span style="font-size:20.0px">50</span></td></tr></table></div>
+    </div>
+  </section>
+  <!-- 원본 9쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:114.6px;top:124.0px">그래프를 사용한 해법: 제약 조건의 분포</p>
+<img class="pimg" src="../assets/l13/s009-1.png" alt="" style="left:101.6px;top:190.5px;width:250.8px;height:284.0px">
+<img class="pimg" src="../assets/l13/s009-2.png" alt="" style="left:358.9px;top:192.7px;width:250.8px;height:240.8px">
+<img class="pimg" src="../assets/l13/s009-3.png" alt="" style="left:613.6px;top:191.5px;width:248.6px;height:241.2px">
+<div class="ptx" style="left:452.5px;top:431.9px;width:79.7px">
+<p style="font-size:16.5px;line-height:1.80;padding-left:0.0px;margin-top:8.3px;text-align:center"><span style="font-size:16.5px">노동력 제약</span></p>
+</div>
+<div class="ptx" style="left:693.5px;top:431.9px;width:79.7px">
+<p style="font-size:16.5px;line-height:1.80;padding-left:0.0px;margin-top:8.3px;text-align:center"><span style="font-size:16.5px">진흙 제약</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 10쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:119.1px;top:124.0px">그래프를 사용한 해법: 가능해 영역</p>
+<img class="pimg" src="../assets/l13/s010-1.png" alt="" style="left:118.5px;top:191.5px;width:246.6px;height:238.3px">
+<img class="pimg" src="../assets/l13/s010-2.png" alt="" style="left:374.2px;top:191.5px;width:247.2px;height:239.8px">
+<div class="ptx" style="left:620.6px;top:194.7px;width:245.9px">
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.3px">가능해</span><span style="font-size:16.3px">(feasible solution):              </span><span style="font-size:16.3px">제약 조건을 위반하지 않는 해</span><span style="font-size:16.3px">(R, R’)</span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.3px">불가능해</span><span style="font-size:16.3px">(infeasible solution):      </span><span style="font-size:16.3px">적어도 하나의 제약 조건을 만족하지 않는 해</span><span style="font-size:16.3px">(S, T)</span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.3px">가능해 영역</span><span style="font-size:16.3px">(Area common to both constraints): </span><span style="font-size:16.3px">파란색 음영</span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px">&nbsp;</p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 11쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:116.0px;top:124.0px">그래프를 사용한 해법: 최적해 도출</p>
+<img class="pimg" src="../assets/l13/s011-1.png" alt="" style="left:118.9px;top:279.5px;width:225.3px;height:218.6px">
+<img class="pimg" src="../assets/l13/s011-2.png" alt="" style="left:626.8px;top:277.3px;width:225.8px;height:221.5px">
+<img class="pimg" src="../assets/l13/s011-3.png" alt="" style="left:372.9px;top:280.4px;width:225.8px;height:217.7px">
+<div class="ptx" style="left:152.7px;top:179.3px;width:711.2px">
+<p style="font-size:16.5px;line-height:1.80;padding-left:14.8px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.5px">최적해</span><span style="font-size:16.5px">(optimal solution): </span><span style="font-size:16.5px">목적함수가</span><span style="font-size:16.5px"> 가장 좋은 값을 갖는 가능해</span></p>
+<p style="font-size:16.5px;line-height:1.80;padding-left:14.8px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.5px">꼭짓점</span><span style="font-size:16.5px"> 가능해</span><span style="font-size:16.5px">(Corner Point Feasible Solution, CPF): </span><span style="font-size:16.5px">가능해 영역의 </span><span style="font-size:16.5px">꼭짓점에</span><span style="font-size:16.5px"> 놓여있는 가능해</span><span style="font-size:16.5px">. </span><span style="font-size:16.5px">최적해</span><span style="font-size:16.5px"> 중 하나는 반드시 </span><span style="font-size:16.5px">꼭짓점</span><span style="font-size:16.5px"> 가능해</span><span style="font-size:16.5px">(A, B, C)</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 12쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:114.0px;top:124.0px">비료 주기에 대한 최적화 문제 해결</p>
+<img class="pimg" src="../assets/l13/s012-1.png" alt="" style="left:125.1px;top:163.3px;width:368.7px;height:335.5px">
+<img class="pimg" src="../assets/l13/s012-2.png" alt="" style="left:518.9px;top:158.3px;width:348.0px;height:336.4px">
+    </div>
+  </section>
+  <!-- 원본 13쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:114.0px;top:124.0px">비료 주기에 대한 최적화 문제 해결</p>
+<img class="pimg" src="../assets/l13/s013-1.png" alt="" style="left:125.1px;top:163.3px;width:368.7px;height:335.5px">
+<img class="pimg" src="../assets/l13/s013-2.png" alt="" style="left:518.9px;top:178.8px;width:348.0px;height:222.1px">
+    </div>
+  </section>
+  <!-- 원본 14쪽 -->
+  <section class="s-pp">
+    <h2>2. 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:76.1px;top:124.0px">비료 주기에 대한 최적화 문제 해결</p>
+<img class="pimg" src="../assets/l13/s014-1.png" alt="" style="left:350.8px;top:227.7px;width:273.5px;height:267.5px">
+<img class="pimg" src="../assets/l13/s014-2.png" alt="" style="left:67.0px;top:229.5px;width:273.5px;height:269.4px">
+<img class="pimg" src="../assets/l13/s014-3.png" alt="" style="left:623.7px;top:229.9px;width:277.9px;height:267.3px">
+    </div>
+  </section>
+  <!-- 원본 15쪽 -->
+  <section class="s-pp">
+    <h2>3. 정수 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:154.4px;top:124.0px">정수 선형 계획법(Integer Linear Programming)</p>
+<img class="pimg" src="../assets/l13/s015-1.png" alt="" style="left:595.8px;top:163.3px;width:228.6px;height:221.4px">
+<div class="ptx" style="left:187.3px;top:173.5px;width:409.3px">
+<p style="font-size:14.7px;line-height:1.80;padding-left:13.3px;margin-top:7.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:14.7px">최적 비행기 생산량은 </span><span style="font-size:14.7px">7.7</span><span style="font-size:14.7px">대이다</span><span style="font-size:14.7px">?</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:13.3px;margin-top:7.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:14.7px">결정 변수가 </span><span style="font-size:14.7px">정수값을</span><span style="font-size:14.7px"> 갖도록 제한된 선형 계획법</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:13.3px;margin-top:7.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:14.7px">목적 함수와 제약 조건은 선형 계획법과 마찬가지로 선형식으로 구성</span><span style="font-size:14.7px">. </span><span style="font-size:14.7px">다만 의사결정변수가 </span><span style="font-size:14.7px">연속값을</span><span style="font-size:14.7px"> 자유롭게 가질 수 없고</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">정수 또는 이진 값으로 제한</span><span style="font-size:14.7px">.</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:13.3px;margin-top:7.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:14.7px">선택</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">배치</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">할당 문제에 적합한 최적화 방법</span><span style="font-size:14.7px">. </span><span style="font-size:14.7px">정수 선형 계획법은 시설 입지 선정</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">자원 배분</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">네트워크 설계</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">후보지 선택</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">학교 통폐합</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">서비스 권역 최적화와 같이 “선택할 것인가 말 것인가” 또는 “몇 개를 배치할 </span><span style="font-size:14.7px">것인가”를</span><span style="font-size:14.7px"> 결정하는 문제에 적합</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:13.3px;margin-top:7.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:14.7px">정수 선형 계획법의 유형</span><span style="font-size:14.7px">: </span><span style="font-size:14.7px">순수 정수 계획법</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">이진 정수 계획법</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">혼합 정수 계획법</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 16쪽 -->
+  <section class="s-pp">
+    <h2>3. 정수 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">순수 정수 계획법(Pure Integer Model)</p>
+<img class="pimg" src="../assets/l13/s016-1.png" alt="" style="left:81.6px;top:190.1px;width:865.6px;height:256.2px">
+    </div>
+  </section>
+  <!-- 원본 17쪽 -->
+  <section class="s-pp">
+    <h2>3. 정수 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:108.0px;top:124.0px">이진 정수 계획법(Binary Integer Model)</p>
+<img class="pimg" src="../assets/l13/s017-1.png" alt="" style="left:144.7px;top:179.7px;width:383.5px;height:319.2px">
+<div class="ptb" style="left:533.0px;top:190.0px"><table class="tbl ptbl" style="font-size:16.8px;width:340.9px"><colgroup><col style="width:85.9px"><col style="width:91.5px"><col style="width:67.8px"><col style="width:95.7px"></colgroup><tr><td style="text-align:left"><span style="font-size:20.0px">체육 시설</span></td><td style="text-align:left"><span style="font-size:20.0px">기대 이용 인원</span></td><td style="text-align:left"><span style="font-size:20.0px">비용</span><span style="font-size:20.0px">($)</span></td><td style="text-align:left"><span style="font-size:20.0px">필요 부지 면적</span></td></tr><tr><td style="text-align:left"><span style="font-size:20.0px">수영장</span></td><td style="text-align:right"><span style="font-size:20.0px">300</span></td><td style="text-align:right"><span style="font-size:20.0px">35,000</span></td><td style="text-align:right"><span style="font-size:20.0px">4</span></td></tr><tr><td style="text-align:left"><span style="font-size:20.0px">테니스장</span></td><td style="text-align:right"><span style="font-size:20.0px">90</span></td><td style="text-align:right"><span style="font-size:20.0px">10,000</span></td><td style="text-align:right"><span style="font-size:20.0px">2</span></td></tr><tr><td style="text-align:left"><span style="font-size:20.0px">육상 경기장</span></td><td style="text-align:right"><span style="font-size:20.0px">400</span></td><td style="text-align:right"><span style="font-size:20.0px">25,000</span></td><td style="text-align:right"><span style="font-size:20.0px">7</span></td></tr><tr><td style="text-align:left"><span style="font-size:20.0px">체육관</span></td><td style="text-align:right"><span style="font-size:20.0px">150</span></td><td style="text-align:right"><span style="font-size:20.0px">90,000</span></td><td style="text-align:right"><span style="font-size:20.0px">3</span></td></tr></table></div>
+    </div>
+  </section>
+  <!-- 원본 18쪽 -->
+  <section class="s-pp">
+    <h2>3. 정수 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:72.5px;top:124.0px">이진 정수 계획법(Binary Integer Model)</p>
+<img class="pimg" src="../assets/l13/s018-1.png" alt="" style="left:112.7px;top:185.0px;width:400.0px;height:313.9px">
+<div class="ptb" style="left:521.3px;top:201.7px"><table class="tbl ptbl" style="font-size:18.4px;width:388.5px"><colgroup><col style="width:105.9px"><col style="width:105.9px"><col style="width:70.8px"><col style="width:105.9px"></colgroup><tr><td style="text-align:left"><span style="font-size:20.0px">체육 시설</span></td><td style="text-align:left"><span style="font-size:20.0px">기대 이용 인원</span></td><td style="text-align:left"><span style="font-size:20.0px">비용</span></td><td style="text-align:left"><span style="font-size:20.0px">필요 부지 면적</span></td></tr><tr><td style="text-align:left"><span style="font-size:20.0px">수영장</span></td><td style="text-align:left"><span style="font-size:20.0px">300</span></td><td style="text-align:left"><span style="font-size:20.0px">35,000</span></td><td style="text-align:left"><span style="font-size:20.0px">4</span></td></tr><tr><td style="text-align:left"><span style="font-size:20.0px">테니스장</span></td><td style="text-align:left"><span style="font-size:20.0px">90</span></td><td style="text-align:left"><span style="font-size:20.0px">10,000</span></td><td style="text-align:left"><span style="font-size:20.0px">2</span></td></tr><tr><td style="text-align:left"><span style="font-size:20.0px">육상 경기장</span></td><td style="text-align:left"><span style="font-size:20.0px">400</span></td><td style="text-align:left"><span style="font-size:20.0px">25,000</span></td><td style="text-align:left"><span style="font-size:20.0px">7</span></td></tr><tr><td style="text-align:left"><span style="font-size:20.0px">체육관</span></td><td style="text-align:left"><span style="font-size:20.0px">150</span></td><td style="text-align:left"><span style="font-size:20.0px">90,000</span></td><td style="text-align:left"><span style="font-size:20.0px">3</span></td></tr></table></div>
+    </div>
+  </section>
+  <!-- 원본 19쪽 -->
+  <section class="s-pp">
+    <h2>3. 정수 선형 계획법</h2>
+    <p class="pcite">Taylor(2013)</p>
+    <div class="pp">
+<p class="psub" style="left:88.6px;top:124.0px">혼합 정수 계획법(Mixed Integer Model)</p>
+<img class="pimg" src="../assets/l13/s019-1.png" alt="" style="left:127.2px;top:182.6px;width:766.5px;height:316.3px">
+    </div>
+  </section>
+  <!-- 원본 20쪽 -->
+  <section class="s-pp">
+    <h2>3. 정수 선형 계획법</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:97.3px;top:124.0px">최적화 문제의 분류</p>
+<img class="pimg" src="../assets/l13/s020-1.png" alt="" style="left:611.3px;top:153.7px;width:280.1px;height:345.1px">
+<img class="pimg" src="../assets/l13/s020-2.jpg" alt="" style="left:71.2px;top:161.3px;width:528.0px;height:293.0px">
+<div class="ptx" style="left:111.0px;top:452.6px;width:195.3px">
+<p style="font-size:17.3px;line-height:1.20;padding-left:0.0px;margin-top:8.7px;text-align:center"><span style="font-size:17.3px">연속적인 값의 선택</span></p>
+</div>
+<div class="ptx" style="left:363.0px;top:453.7px;width:195.3px">
+<p style="font-size:17.3px;line-height:1.20;padding-left:0.0px;margin-top:8.7px;text-align:center"><span style="font-size:17.3px">구분된 값의 선택</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 21쪽 -->
+  <section class="s-pp">
+    <h2>4. 공간 최적화</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:82.1px;top:124.0px">공간 최적화(Spatial optimization)</p>
+<img class="pimg" src="../assets/l13/s021-1.jpg" alt="" style="left:487.2px;top:132.4px;width:405.5px;height:366.5px">
+<div class="ptx" style="left:122.3px;top:184.4px;width:357.7px">
+<p style="font-size:18.0px;line-height:1.80;padding-left:16.2px;margin-top:9.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.0px">제한된 영역</span><span style="font-size:18.0px">, </span><span style="font-size:18.0px">자원의 유한성</span><span style="font-size:18.0px">, </span><span style="font-size:18.0px">공간 관계를 고려하여 목표를 최대화하거나 최소화하는 데 사용되는 방법론</span></p>
+<p style="font-size:18.0px;line-height:1.80;padding-left:16.2px;margin-top:9.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.0px">공간적 맥락이 중요한 부분에서 문제를 구조화하고 해결하기 위해 최적화 기술을 적용</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 22쪽 -->
+  <section class="s-pp">
+    <h2>4. 공간 최적화</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:73.4px;top:124.0px">공간 최적화 연구 사례</p>
+<div class="ptx" style="left:114.5px;top:185.8px;width:786.4px">
+<p style="font-size:18.4px;line-height:1.80;padding-left:16.6px;margin-top:9.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.4px">공간 최적화 연구의 적용 범위</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">교통</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">입지 모델링</span></p>
+<p style="font-size:18.4px;line-height:1.80;padding-left:16.6px;margin-top:9.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.4px">Columbus City Schools (2011): </span><span style="font-size:18.4px">동시에</span><span style="font-size:18.4px"> 5</span><span style="font-size:18.4px">개의 학교를 개교하고</span><span style="font-size:18.4px">, 9</span><span style="font-size:18.4px">개 학교를 폐교할 때 어디를 대상으로 </span><span style="font-size:18.4px">해야하는가</span><span style="font-size:18.4px">?</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">비용 효율성</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">학생 통학</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">학교별 학생 수</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">학급 수 등 다양한 조건을 고려해야함</span></p>
+<p style="font-size:18.4px;line-height:1.80;padding-left:16.6px;margin-top:9.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:18.4px">Murray et</span><span style="font-size:18.4px"> </span><span style="font-size:18.4px">al.(2011): </span><span style="font-size:18.4px">인구가 급증에 따른 소방 서비스를 확보하기 위해 어디에 몇 개의 소방서를 설치해야 하는가</span><span style="font-size:18.4px">?</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">비용 효율성</span><span style="font-size:14.7px">, </span><span style="font-size:14.7px">소방서 직원들이 긴급 상황에 신속 대응력 등</span></p>
+</div>
+<div class="ptx" style="left:211.0px;top:223.4px;width:191.0px">
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">정치 지리</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">유통</span></p>
+</div>
+<div class="ptx" style="left:308.2px;top:223.4px;width:191.0px">
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">보건 지리</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">토지 이용 계획</span></p>
+</div>
+<div class="ptx" style="left:425.5px;top:223.4px;width:191.0px">
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">GIS</span></p>
+<p style="font-size:14.7px;line-height:1.80;padding-left:49.7px;margin-top:4.6px"><span class="bu" style="left:33.1px;font-size:.8em;top:.15em">•</span><span style="font-size:14.7px">학교 구획</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 23쪽 -->
+  <section class="s-pp">
+    <h2>4. 공간 최적화</h2>
+    <p class="pcite">Murray(2022)</p>
+    <div class="pp">
+<p class="psub" style="left:117.3px;top:124.0px">공간 최적화 연구의 발전</p>
+<img class="pimg" src="../assets/l13/s023-1.png" alt="" style="left:216.4px;top:158.7px;width:527.3px;height:340.1px">
+    </div>
+  </section>
+  <!-- 원본 24쪽 -->
+  <section class="s-pp">
+    <h2>5. 공간 최적화의 고유성</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:106.3px;top:124.0px">공간 결정 변수(geographic decision variable)</p>
+<img class="pimg" src="../assets/l13/s024-1.jpg" alt="" style="left:143.2px;top:179.9px;width:730.4px;height:318.9px">
+    </div>
+  </section>
+  <!-- 원본 25쪽 -->
+  <section class="s-pp">
+    <h2>5. 공간 최적화의 고유성</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:59.1px;top:124.0px">거리</p>
+<img class="pimg" src="../assets/l13/s025-1.jpg" alt="" style="left:604.6px;top:177.8px;width:293.5px;height:321.2px">
+<div class="ptx" style="left:101.6px;top:187.9px;width:474.1px">
+<p style="font-size:19.0px;line-height:1.80;padding-left:17.1px;margin-top:9.5px"><span class="bu" style="left:0.0px">•</span><span style="font-size:19.0px">근접성을 평가하는 대표적인 지수</span></p>
+<p style="font-size:19.0px;line-height:1.80;padding-left:17.1px;margin-top:9.5px"><span class="bu" style="left:0.0px">•</span><span style="font-size:19.0px">목적 함수나 제약 조건에 거리 활용 가능</span></p>
+<p style="font-size:19.0px;line-height:1.80;padding-left:17.1px;margin-top:9.5px"><span class="bu" style="left:0.0px">•</span><span style="font-size:19.0px">상황에 맞게 여러 유형의 거리 활용 가능</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 26쪽 -->
+  <section class="s-pp">
+    <h2>5. 공간 최적화의 고유성</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:96.8px;top:124.0px">인접성(Adjacency)</p>
+<img class="pimg" src="../assets/l13/s026-1.jpg" alt="" style="left:573.9px;top:148.4px;width:305.1px;height:304.2px">
+<img class="pimg" src="../assets/l13/s026-2.png" alt="" style="left:134.6px;top:181.3px;width:414.6px;height:317.5px">
+    </div>
+  </section>
+  <!-- 원본 27쪽 -->
+  <section class="s-pp">
+    <h2>5. 공간 최적화의 고유성</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">연결성(Connectivity)</p>
+<img class="pimg" src="../assets/l13/s027-1.png" alt="" style="left:645.4px;top:167.1px;width:276.5px;height:183.3px">
+<div class="ptx" style="left:82.6px;top:191.1px;width:545.7px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">한 위치에서 다른 위치로 이동하거나</span><span style="font-size:20.0px">,</span><span style="font-size:20.0px"> 한 위치에서 다른 위치로 </span><span style="font-size:20.0px">방해받지</span><span style="font-size:20.0px"> 않고 이동할 수 있는 기능</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">연결성은 보통 제약 조건에서 구현</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">대피 경로 최적화</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">멸종 위기 동물 생태 통로</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">대중교통 테러 대비 연구 등은 공간 최적화에서 연결성 개념을 적용한 대표적 사례</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 28쪽 -->
+  <section class="s-pp">
+    <h2>5. 공간 최적화의 고유성</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:101.9px;top:124.0px">포함(Containment)</p>
+<img class="pimg" src="../assets/l13/s028-1.png" alt="" style="left:635.9px;top:140.7px;width:244.2px;height:244.2px">
+<div class="ptx" style="left:140.1px;top:181.4px;width:466.8px">
+<p style="font-size:17.1px;line-height:1.80;padding-left:15.4px;margin-top:8.6px"><span class="bu" style="left:0.0px">•</span><span style="font-size:17.1px">하나의 공간적 객체가 다른 하나의 공간적 객체에 완전히 포함되는 조건</span></p>
+<p style="font-size:17.1px;line-height:1.80;padding-left:15.4px;margin-top:8.6px"><span class="bu" style="left:0.0px">•</span><span style="font-size:17.1px">포함관계를 평가하려면 기하학적 관계를 평가해야 하며 이를 위해 </span><span style="font-size:17.1px">GIS</span><span style="font-size:17.1px">활용</span></p>
+<p style="font-size:17.1px;line-height:1.80;padding-left:15.4px;margin-top:8.6px"><span class="bu" style="left:0.0px">•</span><span style="font-size:17.1px">현재 또는 잠재적 서비스 시설이 서비스 범위를 제공하는 영역에 수요지가 포함되는지 확인하는 문제</span></p>
+<p style="font-size:17.1px;line-height:1.80;padding-left:15.4px;margin-top:8.6px"><span class="bu" style="left:0.0px">•</span><span style="font-size:17.1px">사이렌 배치 문제</span><span style="font-size:17.1px">, </span><span style="font-size:17.1px">병원 배치</span><span style="font-size:17.1px">, </span><span style="font-size:17.1px">경찰 순찰 구역 설정 등은 공간 최적화에서 포함 관계를 적용한 대표적 사례</span></p>
+<p style="font-size:17.1px;line-height:1.80;padding-left:15.4px;margin-top:8.6px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 29쪽 -->
+  <section class="s-pp">
+    <h2>5. 공간 최적화의 고유성</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:113.4px;top:124.0px">중첩(Intersection)</p>
+<img class="pimg" src="../assets/l13/s029-1.png" alt="" style="left:631.2px;top:123.2px;width:236.8px;height:375.7px">
+<div class="ptx" style="left:150.4px;top:188.2px;width:452.6px">
+<p style="font-size:16.6px;line-height:1.80;padding-left:14.9px;margin-top:8.3px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.6px">두 개의 객체가 동시에 존재하는 공간적 위치</span></p>
+<p style="font-size:16.6px;line-height:1.80;padding-left:14.9px;margin-top:8.3px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.6px">공간 최적화 분야에서</span><span style="font-size:16.6px">, </span><span style="font-size:16.6px">서비스 구역의 중첩을  표현하기 위해 활용</span></p>
+<p style="font-size:16.6px;line-height:1.80;padding-left:14.9px;margin-top:8.3px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.6px">백업 기반의 서비스 제공</span><span style="font-size:16.6px">, CCTV</span><span style="font-size:16.6px">커버리지</span><span style="font-size:16.6px">, </span><span style="font-size:16.6px">주유소 및 충전소 입지 등은 공간 최적화에서 중첩을 적용한 대표적 사례</span></p>
+<p style="font-size:16.6px;line-height:1.80;padding-left:14.9px;margin-top:8.3px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 30쪽 -->
+  <section class="s-pp">
+    <h2>5. 공간 최적화의 고유성</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">권역(District)</p>
+<img class="pimg" src="../assets/l13/s030-1.png" alt="" style="left:585.0px;top:176.3px;width:371.8px;height:306.8px">
+<div class="ptx" style="left:82.6px;top:191.1px;width:502.4px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">지리적 공간을 유한한 개수의 구역으로 분할하는 공간적 결과</span><span style="font-size:20.0px">(spatial outcome)</span><span style="font-size:20.0px">로 간주</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">이를 위해</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">속성</span><span style="font-size:20.0px">(attribute)</span><span style="font-size:20.0px">이나 공간적 특성과 관련한 특성을 고려함</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">동일한 인구수 배분을 전제한 구획화 문제</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">선거구 구획 문제</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">학군 구획 문제 등은 공간 최적화에서 중첩을 적용한 대표적 사례</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 31쪽 -->
+  <section class="s-pp">
+    <h2>6. 공간적 추상화</h2>
+    <p class="pcite">Xiao and Murray(2019)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">공간적 추상화(Spatial abstraction or representation)</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:830.1px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">분석하고자 하는 지리적 공간을 크게 두 가지 방법으로 표현</span><span style="font-size:20.0px">(</span><span style="font-size:20.0px">추상화 </span><span style="font-size:20.0px">or </span><span style="font-size:20.0px">재현</span><span style="font-size:20.0px">)</span><span style="font-size:20.0px">하여</span><span style="font-size:20.0px"> </span><span style="font-size:20.0px">공간 최적화 문제를 모델링할 수 있으며</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">이에 기반하여 최적해가 도출됨</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">연속형</span><span style="font-size:20.0px">(Continuous) </span><span style="font-size:20.0px">또는 이산형</span><span style="font-size:20.0px">(Discrete) </span><span style="font-size:20.0px">공간으로 표현한 후 해를 탐색하여 최적 입지를 결정</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 32쪽 -->
+  <section class="s-pp">
+    <h2>6. 공간적 추상화</h2>
+    <p class="pcite">Xiao and Murray(2019)</p>
+    <div class="pp">
+<p class="psub" style="left:119.1px;top:124.0px">연속형 공간 (Continuous space) 기반의 추상화</p>
+<img class="pimg" src="../assets/l13/s032-1.png" alt="" style="left:503.5px;top:186.0px;width:366.1px;height:54.3px">
+<img class="pimg" src="../assets/l13/s032-2.png" alt="" style="left:504.6px;top:239.6px;width:366.1px;height:227.4px">
+<div class="ptx" style="left:155.5px;top:178.8px;width:337.4px">
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.3px">지리적 공간을 실수 좌표계 상의 연속적인 영역으로 취급 </span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.3px"> 어떤 도시에서 신규 시설</span><span style="font-size:16.3px">(</span><span style="font-size:16.3px">예</span><span style="font-size:16.3px">: </span><span style="font-size:16.3px">물류창고</span><span style="font-size:16.3px">, </span><span style="font-size:16.3px">병원</span><span style="font-size:16.3px">, </span><span style="font-size:16.3px">소매점 등</span><span style="font-size:16.3px">)</span><span style="font-size:16.3px">의 위치를 찾아야 한다고 가정할 때</span><span style="font-size:16.3px">, </span><span style="font-size:16.3px">그 위치를 지도 위의 모든 실수 좌표</span><span style="font-size:16.3px">(</span><span style="font-size:16.3px">예</span><span style="font-size:16.3px">: </span><span style="font-size:16.3px">위도와 경도의 </span><span style="font-size:16.3px">연속값</span><span style="font-size:16.3px"> 중 아무 지점</span><span style="font-size:16.3px">)</span><span style="font-size:16.3px">로 가능하다고 보는 경우</span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.3px">연속공간</span><span style="font-size:16.3px"> 다목적 최적화 문제의 </span><span style="font-size:16.3px">휴리스틱</span><span style="font-size:16.3px"> 해법 연구를 야구의 외야수 입지를 기반으로 탐구</span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.3px">대표적으로 </span><span style="font-size:16.3px">베버</span><span style="font-size:16.3px"> 문제와 </span><span style="font-size:16.3px">one-center </span><span style="font-size:16.3px">문제가 있음</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 33쪽 -->
+  <section class="s-pp">
+    <h2>6. 공간적 추상화</h2>
+    <p class="pcite">Xiao and Murray(2019)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s033-1.png" alt="" style="left:77.5px;top:113.1px;width:480.7px;height:44.9px">
+<img class="pimg" src="../assets/l13/s033-2.png" alt="" style="left:117.8px;top:174.2px;width:798.1px;height:317.8px">
+<img class="pimg" src="../assets/l13/s033-3.png" alt="" style="left:75.9px;top:289.7px;width:417.4px;height:45.0px">
+<img class="pimg" src="../assets/l13/s033-4.png" alt="" style="left:116.3px;top:350.8px;width:451.8px;height:116.3px">
+<img class="pimg" src="../assets/l13/s033-5.png" alt="" style="left:730.9px;top:365.3px;width:14.7px;height:14.7px">
+<img class="pimg" src="../assets/l13/s033-6.png" alt="" style="left:811.1px;top:289.1px;width:76.9px;height:74.9px">
+<img class="pimg" src="../assets/l13/s033-7.png" alt="" style="left:805.7px;top:389.3px;width:22.4px;height:22.4px">
+<img class="pimg" src="../assets/l13/s033-8.png" alt="" style="left:696.0px;top:305.6px;width:84.4px;height:75.7px">
+<img class="pimg" src="../assets/l13/s033-9.png" alt="" style="left:848.4px;top:424.1px;width:14.7px;height:14.7px">
+<img class="pimg" src="../assets/l13/s033-10.png" alt="" style="left:813.6px;top:444.9px;width:84.4px;height:54.1px">
+<img class="pimg" src="../assets/l13/s033-11.png" alt="" style="left:842.2px;top:348.0px;width:14.7px;height:14.7px">
+<div class="ptx" style="left:629.2px;top:415.0px;width:158.3px">
+<p style="font-size:18.2px;line-height:1.20;padding-left:0.0px;text-align:center"><span style="font-size:18.2px">조건을 만족하는 시설의</span><span style="font-size:18.2px">(</span><span style="font-size:18.2px">공장</span><span style="font-size:18.2px">, </span><span style="font-size:18.2px">센터</span><span style="font-size:18.2px">)</span><span style="font-size:18.2px">최적 입지는</span><span style="font-size:18.2px">? </span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 34쪽 -->
+  <section class="s-pp">
+    <h2>6. 공간적 추상화</h2>
+    <p class="pcite">Xiao and Murray(2019)</p>
+    <div class="pp">
+<p class="psub" style="left:119.1px;top:124.0px">이산형 공간 (Discrete space) 기반의 추상화</p>
+<img class="pimg" src="../assets/l13/s034-1.png" alt="" style="left:154.7px;top:178.0px;width:716.6px;height:320.0px">
+    </div>
+  </section>
+  <!-- 원본 35쪽 -->
+  <section class="s-pp">
+    <h2>7. 공간 최적화 모델의 구조</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:75.3px;top:124.0px">공간 최적화 모델의 3요소</p>
+<div class="ptb" style="left:150.5px;top:180.8px"><table class="tbl ptbl" style="font-size:18.3px;width:740.9px"><colgroup><col style="width:257.5px"><col style="width:483.4px"></colgroup><tr><td style="text-align:center;background:#CEB8C6"><span style="font-size:20.0px">공간 최적화 모델의 </span><span style="font-size:20.0px">3</span><span style="font-size:20.0px">요소</span></td><td style="text-align:center;background:#CEB8C6"><span style="font-size:20.0px">정의 및 특성</span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">목적 함수</span><br><span style="font-size:20.0px">(Objective to optimize)</span></td><td style="text-align:left"><span style="font-size:20.0px">문제 상황에서 성취하고자 하는 목표</span><br><span style="font-size:20.0px">하나 또는 여러 개의 목적 함수로</span><span style="font-size:20.0px"> </span><span style="font-size:20.0px">구성</span><br><span style="font-size:20.0px">e.g.  </span><span style="font-size:20.0px">비용 최소화</span><span style="font-size:20.0px">(minimize), </span><span style="font-size:20.0px">이윤 최대화</span><span style="font-size:20.0px">(maximize)</span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">결정 변수</span><br><span style="font-size:20.0px">(Decision variables)</span></td><td style="text-align:left"><span style="font-size:20.0px">내려야 할 의사 결정</span><br><span style="font-size:20.0px">e.g. </span><span style="font-size:20.0px">송전탑을 어디에 배치해야 하는가</span><span style="font-size:20.0px">,</span><span style="font-size:20.0px"> 모니터링하는 데 필요한 센서의 수 </span></td></tr><tr><td style="text-align:center"><span style="font-size:20.0px">제약 조건</span><br><span style="font-size:20.0px">(Constraining conditions)</span></td><td style="text-align:left"><span style="font-size:20.0px">연구 중인 문제와 관련하여 충족해야 하는 조건</span><br><span style="font-size:20.0px">e.g. </span><span style="font-size:20.0px">예산 제한</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">생산 능력</span></td></tr></table></div>
+    </div>
+  </section>
+  <!-- 원본 36쪽 -->
+  <section class="s-pp">
+    <h2>7. 공간 최적화 모델의 구조</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:123.8px;top:124.0px">배송비 최소화 문제(비공간적 제약 문제, Aspatial constraints problem)</p>
+<div class="ptx" style="left:159.7px;top:178.1px;width:672.1px">
+<p style="font-size:16.1px;line-height:1.80;padding-left:14.5px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.1px">사과 농장 사장은 최대의 이윤을 추구하면서</span><span style="font-size:16.1px">,</span><span style="font-size:16.1px"> 고객인 </span><span style="font-size:16.1px">Tommy, Helen, Sam</span><span style="font-size:16.1px">과 지속가능한 거래를 원함</span></p>
+<p style="font-size:16.1px;line-height:1.80;padding-left:14.5px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.1px">사과 농장 사장은 </span><span style="font-size:16.1px">Tommy, Helen, Sam</span><span style="font-size:16.1px">에게 배송되는 운송비</span><span style="font-size:16.1px">($/ton)</span><span style="font-size:16.1px">를 직접 지불하며 이는 각각 </span><span style="font-size:16.1px">11, 4, 20</span></p>
+<p style="font-size:16.1px;line-height:1.80;padding-left:14.5px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.1px">사과 농장의 생산 능력은 최대 </span><span style="font-size:16.1px">12</span><span style="font-size:16.1px">톤</span></p>
+<p style="font-size:16.1px;line-height:1.80;padding-left:14.5px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.1px">Tommy</span><span style="font-size:16.1px">는 </span><span style="font-size:16.1px">3</span><span style="font-size:16.1px">톤의 사과를 원하며</span><span style="font-size:16.1px">, </span><span style="font-size:16.1px">수용 능력 때문에 최대 </span><span style="font-size:16.1px">12</span><span style="font-size:16.1px">톤까지만</span><span style="font-size:16.1px"> 원함</span></p>
+<p style="font-size:16.1px;line-height:1.80;padding-left:14.5px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.1px">Helen</span><span style="font-size:16.1px">은 최대한 많은 사과를 받고 싶어함</span></p>
+<p style="font-size:16.1px;line-height:1.80;padding-left:14.5px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.1px">Sam</span><span style="font-size:16.1px">과 거래를 지속하기 위해서는 </span><span style="font-size:16.1px">1</span><span style="font-size:16.1px">톤의 사과를 무조건 공급해야 하지만</span><span style="font-size:16.1px">, </span><span style="font-size:16.1px">수용 능력 때문에 최대 </span><span style="font-size:16.1px">2</span><span style="font-size:16.1px">톤까지만</span><span style="font-size:16.1px"> 원함</span></p>
+<p style="font-size:16.1px;line-height:1.80;padding-left:14.5px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.1px">Tommy</span><span style="font-size:16.1px">에게 제공하는 사과의 </span><span style="font-size:16.1px">2</span><span style="font-size:16.1px">배를 </span><span style="font-size:16.1px">Helen</span><span style="font-size:16.1px">에게 지급하고자 함</span></p>
+<p style="font-size:16.1px;line-height:1.80;padding-left:14.5px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.1px">Sam</span><span style="font-size:16.1px">에게 제공하는 사과의 </span><span style="font-size:16.1px">3</span><span style="font-size:16.1px">배를 </span><span style="font-size:16.1px">Tommy</span><span style="font-size:16.1px">에게 제공하고자 함</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 37쪽 -->
+  <section class="s-pp">
+    <h2>7. 공간 최적화 모델의 구조</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:115.1px;top:124.0px">배송비 최소화 문제(비공간적 제약 문제, Aspatial constraints problem)</p>
+<img class="pimg" src="../assets/l13/s037-1.png" alt="" style="left:144.5px;top:189.3px;width:272.5px;height:307.6px">
+<img class="pimg" src="../assets/l13/s037-2.png" alt="" style="left:609.8px;top:161.8px;width:125.9px;height:201.7px">
+<img class="pimg" src="../assets/l13/s037-3.png" alt="" style="left:423.3px;top:373.9px;width:448.3px;height:124.9px">
+<div class="ptx" style="left:422.5px;top:210.1px;width:93.9px">
+<p style="font-size:16.5px;line-height:1.20;padding-left:0.0px"><span style="color:#00B0F0;font-size:16.5px">결정 변수</span></p>
+</div>
+<div class="ptx" style="left:424.1px;top:272.3px;width:93.9px">
+<p style="font-size:16.5px;line-height:1.20;padding-left:0.0px"><span style="color:#00B050;font-size:16.5px">목적 함수</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 38쪽 -->
+  <section class="s-pp">
+    <h2>7. 공간 최적화 모델의 구조</h2>
+    <p class="pcite">Xiao and Murray(2019)</p>
+    <div class="pp">
+<p class="psub" style="left:60.4px;top:124.0px">이윤 최대화 문제(비공간적 제약 문제, Aspatial constraints problem)</p>
+<img class="pimg" src="../assets/l13/s038-1.png" alt="" style="left:272.7px;top:304.9px;width:601.7px;height:194.0px">
+<img class="pimg" src="../assets/l13/s038-2.png" alt="" style="left:101.8px;top:186.8px;width:793.4px;height:108.1px">
+    </div>
+  </section>
+  <!-- 원본 39쪽 -->
+  <section class="s-pp">
+    <h2>8. 적합도 평가 모델</h2>
+    <p class="pcite">Xiao and Murray(2019)</p>
+    <div class="pp">
+<p class="psub" style="left:116.4px;top:124.0px">다기준 의사결정 문제 (Multi‐criterion decision problems)</p>
+<img class="pimg" src="../assets/l13/s039-1.png" alt="" style="left:152.3px;top:178.4px;width:712.0px;height:96.4px">
+<img class="pimg" src="../assets/l13/s039-2.png" alt="" style="left:297.9px;top:340.0px;width:451.6px;height:158.8px">
+    </div>
+  </section>
+  <!-- 원본 40쪽 -->
+  <section class="s-pp">
+    <h2>8. 적합도 평가 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:46.9px;top:124.0px">Absolute suitability assessment</p>
+<img class="pimg" src="../assets/l13/s040-1.jpg" alt="" style="left:22.2px;top:203.0px;width:256.2px;height:251.8px">
+<img class="pimg" src="../assets/l13/s040-2.png" alt="" style="left:697.5px;top:200.4px;width:247.2px;height:248.8px">
+<img class="pimg" src="../assets/l13/s040-3.png" alt="" style="left:473.8px;top:202.9px;width:184.4px;height:239.0px">
+<img class="pimg" src="../assets/l13/s040-4.jpg" alt="" style="left:287.7px;top:187.6px;width:176.9px;height:239.0px">
+<img class="pimg" src="../assets/l13/s040-5.png" alt="" style="left:695.7px;top:466.9px;width:250.9px;height:32.1px">
+<img class="pimg" src="../assets/l13/s040-6.png" alt="" style="left:24.9px;top:466.6px;width:666.6px;height:32.4px">
+<img class="pimg" src="../assets/l13/s040-7.png" alt="" style="left:667.1px;top:304.3px;width:28.3px;height:45.4px">
+    </div>
+  </section>
+  <!-- 원본 41쪽 -->
+  <section class="s-pp">
+    <h2>8. 적합도 평가 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:93.0px;top:124.0px">Relative suitability assessment</p>
+<img class="pimg" src="../assets/l13/s041-1.png" alt="" style="left:102.9px;top:194.8px;width:378.0px;height:169.9px">
+<img class="pimg" src="../assets/l13/s041-2.png" alt="" style="left:492.2px;top:195.6px;width:378.0px;height:303.3px">
+    </div>
+  </section>
+  <!-- 원본 42쪽 -->
+  <section class="s-pp">
+    <h2>8. 적합도 평가 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:168.4px;top:124.0px">Relative suitability assessment</p>
+<img class="pimg" src="../assets/l13/s042-1.png" alt="" style="left:337.3px;top:123.3px;width:388.7px;height:374.7px">
+<img class="pimg" src="../assets/l13/s042-2.png" alt="" style="left:277.4px;top:204.5px;width:47.9px;height:291.4px">
+<img class="pimg" src="../assets/l13/s042-3.png" alt="" style="left:237.5px;top:258.4px;width:25.3px;height:207.6px">
+    </div>
+  </section>
+  <!-- 원본 43쪽 -->
+  <section class="s-pp">
+    <h2>8. 적합도 평가 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:61.1px;top:124.0px">Relative suitability assessment</p>
+<img class="pimg" src="../assets/l13/s043-1.jpg" alt="" style="left:31.4px;top:184.5px;width:894.4px;height:314.5px">
+    </div>
+  </section>
+  <!-- 원본 44쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">커버리지 모델</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:833.9px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">수요지가 특정 시설</span><span style="font-size:20.0px">(</span><span style="font-size:20.0px">사이렌</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">응급센터</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">소방서</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">감시 카메라</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">와이파이 등</span><span style="font-size:20.0px">)</span><span style="font-size:20.0px">이 제공하는 서비스 범위</span><span style="font-size:20.0px">(covering range) </span><span style="font-size:20.0px">안에 들어오도록 시설을 배치하는 문제</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">대표적으로 </span><span style="font-size:20.0px">MCLP(Maximum Covering Location Problem)</span><span style="font-size:20.0px">와 </span><span style="font-size:20.0px">LSCP(Location Set Covering Problem)</span><span style="font-size:20.0px">가 있음</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 45쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:49.1px;top:124.0px">Location set covering problem: LSCP</p>
+<img class="pimg" src="../assets/l13/s045-1.png" alt="" style="left:91.7px;top:272.6px;width:317.9px;height:226.3px">
+<img class="pimg" src="../assets/l13/s045-2.png" alt="" style="left:414.0px;top:248.9px;width:485.9px;height:202.6px">
+<div class="ptx" style="left:92.6px;top:189.4px;width:828.9px">
+<p style="font-size:19.5px;line-height:1.80;padding-left:17.5px;margin-top:9.7px"><span class="bu" style="left:0.0px">•</span><span style="font-size:19.5px">모든 수요지가 시설에 포함</span><span style="font-size:19.5px">(complete coverage)</span><span style="font-size:19.5px">되면서 최소 비용을 추구하는 문제</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 46쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s046-1.png" alt="" style="left:107.5px;top:113.2px;width:726.5px;height:384.8px">
+    </div>
+  </section>
+  <!-- 원본 47쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">이건학(2018)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s047-1.jpg" alt="" style="left:110.6px;top:113.2px;width:738.8px;height:351.1px">
+<div class="ptx" style="left:103.1px;top:470.8px;width:747.7px">
+<p style="font-size:17.0px;line-height:1.20;padding-left:0.0px;text-align:center"><span style="font-size:17.0px">기존 </span><span style="font-size:17.0px">CCTV</span><span style="font-size:17.0px">의 가시 </span><span style="font-size:17.0px">커버리지와</span><span style="font-size:17.0px"> 신규 입지 후보지 및 </span><span style="font-size:17.0px">수요지</span><span style="font-size:17.0px"> 분포</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 48쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">이건학(2018)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s048-1.jpg" alt="" style="left:476.2px;top:159.0px;width:391.3px;height:266.0px">
+<img class="pimg" src="../assets/l13/s048-2.jpg" alt="" style="left:104.4px;top:113.2px;width:356.3px;height:340.6px">
+<div class="ptx" style="left:523.1px;top:453.7px;width:297.6px">
+<p style="font-size:16.7px;line-height:1.20;padding-left:0.0px;text-align:center"><span style="font-size:16.7px">CCTV </span><span style="font-size:16.7px">설치 개수에 따른 시간대별 커버리지 비율</span></p>
+</div>
+<div class="ptx" style="left:153.8px;top:453.7px;width:257.6px">
+<p style="font-size:16.7px;line-height:1.20;padding-left:0.0px;text-align:center"><span style="font-size:16.7px">LSCP </span><span style="font-size:16.7px">모델에 따른 </span><span style="font-size:16.7px">CCTV </span><span style="font-size:16.7px">최적 입지</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 49쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:39.2px;top:124.0px">Maximal covering location problem: MCLP</p>
+<img class="pimg" src="../assets/l13/s049-1.png" alt="" style="left:82.7px;top:190.0px;width:850.1px;height:309.0px">
+    </div>
+  </section>
+  <!-- 원본 50쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s050-1.png" alt="" style="left:102.1px;top:324.0px;width:400.9px;height:174.3px">
+<img class="pimg" src="../assets/l13/s050-2.png" alt="" style="left:129.8px;top:140.4px;width:270.9px;height:357.9px">
+<img class="pimg" src="../assets/l13/s050-3.png" alt="" style="left:411.3px;top:113.2px;width:434.0px;height:179.7px">
+    </div>
+  </section>
+  <!-- 원본 51쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">김지윤 등 (2023)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s051-1.jpg" alt="" style="left:132.8px;top:113.2px;width:341.8px;height:343.1px">
+<img class="pimg" src="../assets/l13/s051-2.png" alt="" style="left:159.9px;top:459.8px;width:306.0px;height:38.2px">
+<img class="pimg" src="../assets/l13/s051-3.jpg" alt="" style="left:511.9px;top:113.2px;width:340.1px;height:343.1px">
+<img class="pimg" src="../assets/l13/s051-4.png" alt="" style="left:523.8px;top:460.6px;width:306.0px;height:38.2px">
+    </div>
+  </section>
+  <!-- 원본 52쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">김지윤 등 (2023)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s052-1.png" alt="" style="left:336.2px;top:459.9px;width:313.2px;height:38.9px">
+<img class="pimg" src="../assets/l13/s052-2.jpg" alt="" style="left:73.4px;top:113.1px;width:813.2px;height:344.2px">
+    </div>
+  </section>
+  <!-- 원본 53쪽 -->
+  <section class="s-pp">
+    <h2>9. 커버리지 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:102.9px;top:124.0px">Backup covering location problem: BCLP</p>
+<img class="pimg" src="../assets/l13/s053-1.png" alt="" style="left:204.6px;top:293.5px;width:680.4px;height:205.4px">
+<img class="pimg" src="../assets/l13/s053-2.png" alt="" style="left:140.1px;top:180.4px;width:727.3px;height:318.4px">
+    </div>
+  </section>
+  <!-- 원본 54쪽 -->
+  <section class="s-pp">
+    <h2>10. 분산 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">분산 모델(Dispersion problem)</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:833.9px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">가중화된</span><span style="font-size:20.0px"> 시설의 수가 최대화할 수 있는 입지를 찾아라</span><span style="font-size:20.0px">. </span><span style="font-size:20.0px">이때</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">특정</span><span style="font-size:20.0px"> </span><span style="font-size:20.0px">조건에 따라서 각 시설들은 일정 수준 </span><span style="font-size:20.0px">이격되어야</span><span style="font-size:20.0px"> 한다</span><span style="font-size:20.0px">.</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">시설 입지로 인한 과도한 집중을 피하기 위한 모델</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">악취</span><span style="font-size:20.0px">·</span><span style="font-size:20.0px">소음</span><span style="font-size:20.0px">·</span><span style="font-size:20.0px">위험 물질 같은 혐오</span><span style="font-size:20.0px"> </span><span style="font-size:20.0px">시설 분산</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">지진계</span><span style="font-size:20.0px">·</span><span style="font-size:20.0px">기상관측소처럼 상호 간섭을 피해야 하는 센서 배치</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">편의점 </span><span style="font-size:20.0px">출점</span><span style="font-size:20.0px"> 거리 제한 문제</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">핵발전소 간 안전 거리 확보</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 55쪽 -->
+  <section class="s-pp">
+    <h2>10. 분산 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">Pairwise restriction dispersion problem</p>
+<img class="pimg" src="../assets/l13/s055-1.png" alt="" style="left:81.6px;top:276.5px;width:326.1px;height:186.5px">
+<img class="pimg" src="../assets/l13/s055-2.png" alt="" style="left:412.3px;top:290.8px;width:498.4px;height:130.6px">
+<div class="ptx" style="left:82.6px;top:191.1px;width:850.4px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">시설 입지로 인한 효용을 최대화하면서</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">두 시설 간 일정 거리 이상 </span><span style="font-size:20.0px">이격하게</span><span style="font-size:20.0px">(</span><span style="font-size:20.0px">또는 인접하지 않게</span><span style="font-size:20.0px">)</span><span style="font-size:20.0px"> 입지하는 모델</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 56쪽 -->
+  <section class="s-pp">
+    <h2>10. 분산 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s056-1.png" alt="" style="left:106.1px;top:113.2px;width:729.1px;height:385.6px">
+    </div>
+  </section>
+  <!-- 원본 57쪽 -->
+  <section class="s-pp">
+    <h2>10. 분산 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">Clique restriction dispersion problem</p>
+<img class="pimg" src="../assets/l13/s057-1.png" alt="" style="left:81.6px;top:140.5px;width:852.4px;height:322.5px">
+    </div>
+  </section>
+  <!-- 원본 58쪽 -->
+  <section class="s-pp">
+    <h2>10. 분산 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s058-1.png" alt="" style="left:106.1px;top:113.2px;width:747.8px;height:385.6px">
+    </div>
+  </section>
+  <!-- 원본 59쪽 -->
+  <section class="s-pp">
+    <h2>10. 분산 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">Neighborhood restriction dispersion problem</p>
+<img class="pimg" src="../assets/l13/s059-1.png" alt="" style="left:412.3px;top:290.8px;width:498.4px;height:130.6px">
+<img class="pimg" src="../assets/l13/s059-2.png" alt="" style="left:81.6px;top:276.5px;width:326.1px;height:186.9px">
+<div class="ptx" style="left:82.6px;top:191.1px;width:850.4px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">시설 입지로 인한 효용을 최대화하면서</span><span style="font-size:20.0px">,</span><span style="font-size:20.0px"> 특정 조건을 만족하는 시설의 인접을 불허할 때</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:0.0px;margin-top:10.0px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 60쪽 -->
+  <section class="s-pp">
+    <h2>10. 분산 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s060-1.png" alt="" style="left:106.1px;top:113.2px;width:747.8px;height:385.6px">
+    </div>
+  </section>
+  <!-- 원본 61쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">Location allocation problem</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:833.9px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">특정 시설이 복수일 경우 수요지는 분할이 되어 서비스를 제공 </span><span style="font-size:20.0px">받게됨</span><span style="font-size:20.0px">. </span><span style="font-size:20.0px">이때</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">할당</span><span style="font-size:20.0px">(allocation)</span><span style="font-size:20.0px">이란 특정</span><span style="font-size:20.0px"> </span><span style="font-size:20.0px">수요지가 특정   시설에 의해 서비스를 제공받게 되는 과정을 의미</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">여러 개의 시설을 배치하고 이러한 시설에서 제공하는 수요를 효율적으로 할당하여 서비스 공급이 이루어지는 모델</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 62쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:110.7px;top:124.0px">P-median problem</p>
+<img class="pimg" src="../assets/l13/s062-1.png" alt="" style="left:147.2px;top:179.3px;width:714.6px;height:319.6px">
+    </div>
+  </section>
+  <!-- 원본 63쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s063-1.png" alt="" style="left:6.2px;top:139.5px;width:448.6px;height:311.7px">
+<img class="pimg" src="../assets/l13/s063-2.png" alt="" style="left:467.8px;top:199.4px;width:491.0px;height:205.2px">
+    </div>
+  </section>
+  <!-- 원본 64쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s064-1.png" alt="" style="left:121.3px;top:370.7px;width:348.6px;height:128.0px">
+<img class="pimg" src="../assets/l13/s064-2.png" alt="" style="left:512.8px;top:164.5px;width:328.8px;height:314.0px">
+<img class="pimg" src="../assets/l13/s064-3.png" alt="" style="left:119.0px;top:113.2px;width:184.2px;height:66.8px">
+<img class="pimg" src="../assets/l13/s064-4.png" alt="" style="left:120.2px;top:216.3px;width:246.7px;height:281.6px">
+    </div>
+  </section>
+  <!-- 원본 65쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s065-1.png" alt="" style="left:213.5px;top:113.1px;width:533.0px;height:385.8px">
+    </div>
+  </section>
+  <!-- 원본 66쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">김지우 and 이건학(2018)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s066-1.jpg" alt="" style="left:49.9px;top:122.5px;width:860.2px;height:360.2px">
+<div class="ptx" style="left:696.7px;top:466.7px;width:176.4px">
+<p style="font-size:10.0px;line-height:1.20;padding-left:0.0px"><span style="font-size:10.0px">출처 </span><span style="font-size:10.0px">: 2016</span><span style="font-size:10.0px">년 </span><span style="font-size:10.0px">10</span><span style="font-size:10.0px">월 </span><span style="font-size:10.0px">23</span><span style="font-size:10.0px">일 김지우 촬영</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 67쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">김지우 and 이건학(2018)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s067-1.jpg" alt="" style="left:47.1px;top:152.3px;width:426.3px;height:279.5px">
+<img class="pimg" src="../assets/l13/s067-2.jpg" alt="" style="left:484.9px;top:152.3px;width:426.3px;height:279.5px">
+<div class="ptx" style="left:205.5px;top:446.8px;width:109.5px">
+<p style="font-size:18.3px;line-height:1.20;padding-left:0.0px;text-align:center"><span style="font-size:18.3px">기존 구획화</span></p>
+</div>
+<div class="ptx" style="left:686.3px;top:446.8px;width:109.5px">
+<p style="font-size:18.3px;line-height:1.20;padding-left:0.0px;text-align:center"><span style="font-size:18.3px">신규 구획화</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 68쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">김지우 and 이건학(2018)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s068-1.png" alt="" style="left:396.4px;top:129.6px;width:462.3px;height:216.6px">
+<img class="pimg" src="../assets/l13/s068-2.png" alt="" style="left:125.9px;top:128.4px;width:238.0px;height:217.9px">
+<div class="ptx" style="left:126.7px;top:355.9px;width:691.9px">
+<p style="font-size:13.4px;line-height:1.20;padding-left:22.6px;margin-top:8.4px"><span class="bu" style="left:0.0px">·</span><span style="font-size:13.4px">모든 공간단위가 한 구역에만 할당되도록 함</span></p>
+<p style="font-size:13.4px;line-height:1.20;padding-left:22.6px;margin-top:8.4px"><span class="bu" style="left:0.0px">·</span><span style="font-size:13.4px">시드</span><span style="font-size:13.4px"><i> </i></span><span style="font-size:13.4px"><i>j </i></span><span style="font-size:13.4px">가 선택되었을 때 방문 진료 섬 </span><span style="font-size:13.4px"><i>i</i></span><span style="font-size:13.4px"><i> </i></span><span style="font-size:13.4px">의 할당이 가능</span></p>
+<p style="font-size:13.4px;line-height:1.20;padding-left:22.6px;margin-top:8.4px"><span class="bu" style="left:0.0px">·</span><span style="font-size:13.4px">구획화 할 구역의 수</span></p>
+<p style="font-size:13.4px;line-height:1.20;padding-left:22.6px;margin-top:8.4px"><span class="bu" style="left:0.0px">·</span><span style="font-size:13.4px">진료 시간 균형 조건</span><span style="font-size:13.4px">, </span><span style="font-size:13.4px">두 병원선 간 진료 시간 편차가 연 </span><span style="font-size:13.4px">36</span><span style="font-size:13.4px">시간</span><span style="font-size:13.4px">, </span><span style="font-size:13.4px">분기 </span><span style="font-size:13.4px">9</span><span style="font-size:13.4px">시간이 넘지 않도록 함</span></p>
+<p style="font-size:13.4px;line-height:1.20;padding-left:22.6px;margin-top:8.4px"><span class="bu" style="left:0.0px">·</span><span style="font-size:13.4px">각 병원선 서비스 지역의 거리 제약 조건</span></p>
+<p style="font-size:13.4px;line-height:1.20;padding-left:22.6px;margin-top:8.4px"><span class="bu" style="left:0.0px">·</span><span style="font-size:13.4px">결정변수가 </span><span style="font-size:13.4px">0 </span><span style="font-size:13.4px">또는 </span><span style="font-size:13.4px">1</span><span style="font-size:13.4px">의 이진 정수를 나타냄</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 69쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">김지우 and 이건학(2018)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s069-1.png" alt="" style="left:95.2px;top:113.2px;width:729.8px;height:385.6px">
+    </div>
+  </section>
+  <!-- 원본 70쪽 -->
+  <section class="s-pp">
+    <h2>11. 입지 할당 모델</h2>
+    <p class="pcite">Church and Murray(2009)</p>
+    <div class="pp">
+<p class="psub" style="left:117.0px;top:124.0px">Fixed-charge capacitated location allocation problem</p>
+<img class="pimg" src="../assets/l13/s070-1.png" alt="" style="left:152.8px;top:178.3px;width:702.6px;height:320.5px">
+    </div>
+  </section>
+  <!-- 원본 71쪽 -->
+  <section class="s-pp">
+    <h2>12. 경로 설정 모델</h2>
+    <div class="pp">
+<p class="psub" style="left:118.4px;top:124.0px">Routing problem</p>
+<img class="pimg" src="../assets/l13/s071-1.png" alt="" style="left:179.7px;top:303.6px;width:196.4px;height:187.0px">
+<img class="pimg" src="../assets/l13/s071-2.png" alt="" style="left:492.1px;top:303.6px;width:196.4px;height:186.4px">
+<div class="ptx" style="left:154.9px;top:178.9px;width:682.2px">
+<p style="font-size:16.4px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.4px">주어진 네트워크 또는 공간 상에서 이동 경로를 효율적으로 설계하여 비용</span><span style="font-size:16.4px">, </span><span style="font-size:16.4px">거리</span><span style="font-size:16.4px">, </span><span style="font-size:16.4px">시간 등 성능 지표를 최적화</span><span style="font-size:16.4px">(</span><span style="font-size:16.4px">최소화 또는 최대화</span><span style="font-size:16.4px">)</span><span style="font-size:16.4px">하는 문제</span></p>
+<p style="font-size:16.4px;line-height:1.80;padding-left:14.7px;margin-top:8.2px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.4px">외판원 문제</span><span style="font-size:16.4px">(Traveling Salesman Problem), </span><span style="font-size:16.4px">차량 경로 문제</span><span style="font-size:16.4px">(Vehicle Routing Problem) </span><span style="font-size:16.4px">등이 있음</span></p>
+</div>
+<div class="ptx" style="left:219.4px;top:471.8px;width:114.0px">
+<p style="font-size:16.4px;line-height:1.20;padding-left:0.0px;text-align:center"><span style="font-size:16.4px">TSP</span></p>
+</div>
+<div class="ptx" style="left:538.0px;top:471.3px;width:114.0px">
+<p style="font-size:16.4px;line-height:1.20;padding-left:0.0px;text-align:center"><span style="font-size:16.4px">VRP</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 72쪽 -->
+  <section class="s-pp">
+    <h2>12. 경로 설정 모델</h2>
+    <div class="pp">
+<p class="psub" style="left:96.2px;top:124.0px">외판원 문제(TSP: Traveling Salesman Problem)</p>
+<img class="pimg" src="../assets/l13/s072-1.png" alt="" style="left:134.0px;top:264.9px;width:706.8px;height:233.9px">
+<div class="ptx" style="left:134.9px;top:182.3px;width:741.1px">
+<p style="font-size:17.4px;line-height:1.80;padding-left:15.6px;margin-top:8.7px"><span class="bu" style="left:0.0px">•</span><span style="font-size:17.4px">판매원이 주어진 모든 도시를 정확히 한 번씩 방문하고 출발점으로 돌아오는 경로에</span><span style="font-size:17.4px"> </span><span style="font-size:17.4px">대한 비용을 최소화하는 문제</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 73쪽 -->
+  <section class="s-pp">
+    <h2>12. 경로 설정 모델</h2>
+    <p class="pcite">이건학 등(2010)</p>
+    <div class="pp">
+<p class="psub" style="left:115.6px;top:124.0px">차량 경로 설정 문제(VRP: Vehicle Routing Problem)</p>
+<img class="pimg" src="../assets/l13/s073-1.png" alt="" style="left:151.6px;top:178.5px;width:705.2px;height:320.3px">
+    </div>
+  </section>
+  <!-- 원본 74쪽 -->
+  <section class="s-pp">
+    <h2>12. 경로 설정 모델</h2>
+    <p class="pcite">김지우 and 이건학(2018)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s074-1.jpg" alt="" style="left:137.8px;top:113.2px;width:684.3px;height:385.7px">
+    </div>
+  </section>
+  <!-- 원본 75쪽 -->
+  <section class="s-pp">
+    <h2>12. 경로 설정 모델</h2>
+    <p class="pcite">김지우 and 이건학(2018)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">동일 조건에서의 기존 모델링과의 비교</p>
+<div class="ptb" style="left:533.8px;top:124.0px"><table class="tbl ptbl" style="font-size:14.0px;width:409.0px"><colgroup><col style="width:38.7px"><col style="width:169.6px"><col style="width:122.5px"><col style="width:78.2px"></colgroup><tr><td style="text-align:center;background:#713E7A"><span style="font-size:14.0px">번호</span></td><td style="text-align:center;background:#713E7A"><span style="font-size:14.0px">구성</span></td><td style="text-align:center;background:#713E7A"><span style="font-size:14.0px">섬 간 거리</span><span style="font-size:14.0px">(</span><span style="font-size:14.0px">km)</span></td><td style="text-align:center;background:#713E7A"><span style="font-size:14.0px">비고</span></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">1</span></td><td style="text-align:left"><span style="font-size:14.0px">동소우이도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">서소우이도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.396</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">2</span></td><td style="text-align:left"><span style="font-size:14.0px">중마도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">하마도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.435</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">3</span></td><td style="text-align:left"><span style="font-size:14.0px">황마도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">마산도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.445</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">4</span></td><td style="text-align:left"><span style="font-size:14.0px">장좌도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">우도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.452</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">5</span></td><td style="text-align:left"><span style="font-size:14.0px">초란도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">당사도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.505</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">6</span></td><td style="text-align:left"><span style="font-size:14.0px">평사도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">고사도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.588</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">7</span></td><td style="text-align:left"><span style="font-size:14.0px">상화도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">하화도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.791</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">8</span></td><td style="text-align:left"><span style="font-size:14.0px">상태도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">중태도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.871</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">9</span></td><td style="text-align:left"><span style="font-size:14.0px">나발도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">소두라도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">대두라도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.836, 1.12, 0.686</span></td><td style="text-align:left"><span style="font-size:14.0px">3</span><span style="font-size:14.0px">개 섬 통합</span></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">10</span></td><td style="text-align:left"><span style="font-size:14.0px">달리도</span><span style="font-size:14.0px">1, </span><span style="font-size:14.0px">달리도</span><span style="font-size:14.0px">2</span></td><td style="text-align:right"><span style="font-size:14.0px">0.940</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">11</span></td><td style="text-align:left"><span style="font-size:14.0px">소마도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">관사도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.964</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">12</span></td><td style="text-align:left"><span style="font-size:14.0px">죽도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">곽도</span></td><td style="text-align:right"><span style="font-size:14.0px">0.978</span></td><td style="text-align:left"></td></tr><tr><td style="text-align:center"><span style="font-size:14.0px">13</span></td><td style="text-align:left"><span style="font-size:14.0px">애도</span><span style="font-size:14.0px">, </span><span style="font-size:14.0px">사양도</span></td><td style="text-align:right"><span style="font-size:14.0px">1.046</span></td><td style="text-align:left"></td></tr></table></div>
+<div class="ptx" style="left:82.6px;top:191.4px;width:397.4px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">병원선 </span><span style="font-size:20.0px">511</span><span style="font-size:20.0px">호</span><span style="font-size:20.0px">, 512</span><span style="font-size:20.0px">호 모두 </span><span style="font-size:20.0px">24</span><span style="font-size:20.0px">일</span><span style="font-size:20.0px">/1</span><span style="font-size:20.0px">회전 스케줄에서 </span><span style="font-size:20.0px">21</span><span style="font-size:20.0px">일</span><span style="font-size:20.0px">/1</span><span style="font-size:20.0px">회전 스케줄로 운항 일수 감소</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 76쪽 -->
+  <section class="s-pp">
+    <h2>13. 최적화 모델의 복잡성</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">Big-O notation</p>
+<img class="pimg" src="../assets/l13/s076-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:173.2px">
+    </div>
+  </section>
+  <!-- 원본 77쪽 -->
+  <section class="s-pp">
+    <h2>13. 최적화 모델의 복잡성</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:85.5px;top:124.0px">Big-O notation</p>
+<img class="pimg" src="../assets/l13/s077-1.png" alt="" style="left:79.4px;top:183.0px;width:814.5px;height:315.9px">
+    </div>
+  </section>
+  <!-- 원본 78쪽 -->
+  <section class="s-pp">
+    <h2>13. 최적화 모델의 복잡성</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">최적화 문제의 난이도</p>
+<img class="pimg" src="../assets/l13/s078-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:182.5px">
+    </div>
+  </section>
+  <!-- 원본 79쪽 -->
+  <section class="s-pp">
+    <h2>13. 최적화 모델의 복잡성</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">P(Polynomial time) 문제</p>
+<img class="pimg" src="../assets/l13/s079-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:235.9px">
+    </div>
+  </section>
+  <!-- 원본 80쪽 -->
+  <section class="s-pp">
+    <h2>13. 최적화 모델의 복잡성</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">NP(Nondeterministic Polynomial-time) 문제</p>
+<img class="pimg" src="../assets/l13/s080-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:278.2px">
+    </div>
+  </section>
+  <!-- 원본 81쪽 -->
+  <section class="s-pp">
+    <h2>13. 최적화 모델의 복잡성</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">NP-complete 문제</p>
+<img class="pimg" src="../assets/l13/s081-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:150.5px">
+    </div>
+  </section>
+  <!-- 원본 82쪽 -->
+  <section class="s-pp">
+    <h2>13. 최적화 모델의 복잡성</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">NP-hard 문제</p>
+<img class="pimg" src="../assets/l13/s082-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:209.2px">
+    </div>
+  </section>
+  <!-- 원본 83쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:119.1px;top:124.0px">최적화 문제 풀이에 대한 경우의 수</p>
+<img class="pimg" src="../assets/l13/s083-1.png" alt="" style="left:528.2px;top:176.2px;width:342.6px;height:294.3px">
+<div class="ptx" style="left:155.5px;top:178.8px;width:363.1px">
+<p style="font-size:16.3px;line-height:1.80;padding-left:29.4px;margin-top:8.2px"><span class="bu" style="left:0.0px">·</span><span style="font-size:16.3px">한계가 없음</span><span style="font-size:16.3px">(</span><span style="font-size:16.3px">유한하지 않음</span><span style="font-size:16.3px">, unbounded) :</span><span style="font-size:16.3px">목적 </span><span style="font-size:16.3px">함숫값을</span><span style="font-size:16.3px"> 한없이 개선할 수 있어 최적해가 존재하지 않음</span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:29.4px;margin-top:8.2px"><span class="bu" style="left:0.0px">·</span><span style="font-size:16.3px">한계가 있지만 최적 솔루션이 존재하지 않음 </span><span style="font-size:16.3px">:</span><span style="font-size:16.3px">목적 </span><span style="font-size:16.3px">함숫값은</span><span style="font-size:16.3px"> 유한하지만 최적 솔루션이 존재하지 않음</span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:29.4px;margin-top:8.2px"><span class="bu" style="left:0.0px">·</span><span style="font-size:16.3px">최적 솔루션이 존재함</span><span style="font-size:16.3px">: </span><span style="font-size:16.3px">유한한 </span><span style="font-size:16.3px">최적값과</span><span style="font-size:16.3px"> 최적 솔루션이 존재</span></p>
+<p style="font-size:16.3px;line-height:1.80;padding-left:29.4px;margin-top:8.2px"><span class="bu" style="left:0.0px">·</span><span style="font-size:16.3px">실행 불능</span><span style="font-size:16.3px">: </span><span style="font-size:16.3px">제약조건을 만족하는 최적해가 존재하지 않음</span><span style="font-size:16.3px">. </span><span style="font-size:16.3px">즉</span><span style="font-size:16.3px">, </span><span style="font-size:16.3px">실행 가능 영역이 공집합</span></p>
+<p style="font-size:13.1px;line-height:1.80;padding-left:22.0px;margin-top:8.2px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 84쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:85.5px;top:124.0px">전역적 최적해와 국지적 최적해(Global optimum and local optimum)</p>
+<img class="pimg" src="../assets/l13/s084-1.png" alt="" style="left:124.4px;top:170.5px;width:781.0px;height:328.4px">
+    </div>
+  </section>
+  <!-- 원본 85쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">(공간) 최적화 문제의 풀이의 난해함</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:833.9px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">공간 최적화 문제의 최적해를 </span><span style="font-size:20.0px">찾는것은</span><span style="font-size:20.0px"> 쉽지 않음</span><span style="font-size:20.0px">(Intrinsically computationally intensive)</span></p>
+<p style="font-size:16.0px;line-height:1.80;padding-left:54.0px;margin-top:5.0px"><span class="bu" style="left:36.0px;font-size:.8em;top:.15em">•</span><span style="font-size:16.0px">문제의 정의가 어려움</span></p>
+<p style="font-size:16.0px;line-height:1.80;padding-left:54.0px;margin-top:5.0px"><span class="bu" style="left:36.0px;font-size:.8em;top:.15em">•</span><span style="font-size:16.0px">내제된 공간적 구조가 최적해 도출을 </span><span style="font-size:16.0px">어렵게함</span></p>
+<p style="font-size:16.0px;line-height:1.80;padding-left:54.0px;margin-top:5.0px"><span class="bu" style="left:36.0px;font-size:.8em;top:.15em">•</span><span style="font-size:16.0px">많은 결정 변수와 제약식으로 최적해 도출을 </span><span style="font-size:16.0px">어렵게함</span></p>
+<p style="font-size:16.0px;line-height:1.80;padding-left:54.0px;margin-top:5.0px"><span class="bu" style="left:36.0px;font-size:.8em;top:.15em">•</span><span style="font-size:16.0px">현장에서는 짧은 시간 내에 모델을 풀어 의사 결정을 진행하고 싶으나</span><span style="font-size:16.0px">, </span><span style="font-size:16.0px">문제 해결에 더 많은 시간</span><span style="font-size:16.0px">(</span><span style="font-size:16.0px">수시간</span><span style="font-size:16.0px">, </span><span style="font-size:16.0px">수일</span><span style="font-size:16.0px">, </span><span style="font-size:16.0px">수주</span><span style="font-size:16.0px">, </span><span style="font-size:16.0px">수개월</span><span style="font-size:16.0px">)</span><span style="font-size:16.0px">이 소요되어</span><span style="font-size:16.0px"> </span><span style="font-size:16.0px">의사 결정이 쉽지 않을 수 있음</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">공간 최적화 문제를 해결하기 위한 기본적인 전략은 정확 기법과 </span><span style="font-size:20.0px">(</span><span style="font-size:20.0px">메타</span><span style="font-size:20.0px">)</span><span style="font-size:20.0px">휴리스틱 기법으로 나눌 수 있음</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 86쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">정확 기법(Exact methods)</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:833.9px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">모든 가능한 해를 체계적으로 탐색하거나 문제의 수학적 구조를 활용하여 최적해를 보장</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">최적해의 존재를 증명할 수 있으며</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">해의 품질에 대한 확신을 제공</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 87쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">Tong and Murray(2012)</p>
+    <div class="pp">
+<p class="psub" style="left:108.9px;top:124.0px">휴리스틱 기법(Heuristic methods)</p>
+<div class="ptx" style="left:146.4px;top:180.4px;width:700.1px">
+<p style="font-size:16.8px;line-height:1.80;padding-left:15.1px;margin-top:8.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.8px">경험적 규칙이나 문제 특화 전략을 활용하여 해 공간</span><span style="font-size:16.8px">(solution space)</span><span style="font-size:16.8px">을 효율적으로 탐색하는 방법</span></p>
+<p style="font-size:16.8px;line-height:1.80;padding-left:15.1px;margin-top:8.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.8px">최적해를 보장하지는 않지만</span><span style="font-size:16.8px">, </span><span style="font-size:16.8px">계산 자원을 절약하면서 양질의 근사해를 도출하는 데 유용</span></p>
+<p style="font-size:16.8px;line-height:1.80;padding-left:15.1px;margin-top:8.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.8px">정확해 자체가 존재하지 않는 경우</span><span style="font-size:16.8px">, </span><span style="font-size:16.8px">계산 소요가 허용된 시간 한계를 초과하는 경우</span><span style="font-size:16.8px">, </span><span style="font-size:16.8px">소프트웨어 비용 등과 같은 자원적 제약해결을 위한 대안적 기법</span></p>
+<p style="font-size:16.8px;line-height:1.80;padding-left:15.1px;margin-top:8.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.8px">대규모의 큰 문제에 대해서도 효율적으로 해를 구할 수 있어 뛰어난 반복적</span><span style="font-size:16.8px">(iterative)</span><span style="font-size:16.8px"> 알고리즘이라 칭하기도 함</span><span style="font-size:16.8px">. </span><span style="font-size:16.8px">이때</span><span style="font-size:16.8px">, </span><span style="font-size:16.8px">반복적 알고리즘은 각 반복마다 이전에 찾은 가장 좋은 해보다 더 좋은 해를 찾았을 때 이를 갱신해 나가는 알고리즘을 의미</span></p>
+<p style="font-size:16.8px;line-height:1.80;padding-left:15.1px;margin-top:8.4px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.8px">일반적인 휴리스틱 방법은 일정한 시간이 지나거나 정해진 반복 횟수가 끝나면 종료</span></p>
+<p style="font-size:16.8px;line-height:1.80;padding-left:15.1px;margin-top:8.4px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 88쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">김명진 and 김감영(2013)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s088-1.png" alt="" style="left:51.7px;top:128.7px;width:854.5px;height:370.2px">
+    </div>
+  </section>
+  <!-- 원본 89쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">메타휴리스틱 기법(Metaheuristic methods)</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:833.9px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">여러 최적화 문제에 적용할 수 있는 휴리스틱의 일반화된 기법</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">계산 자원을 절약하면서 양질의 근사해를 도출하는 데 유용</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">해의 </span><span style="font-size:20.0px">최적성</span><span style="font-size:20.0px"> 보장 없음</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">매개변수 조정 필요</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">과거의 탐색 이력을 이용해 다음 솔루션 탐색에 필요한 정보를 추출 ⇒ 탐색한 솔루션을 평가하고 다음 솔루션의 탐색에 필요한 정보를 추출</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">타부</span><span style="font-size:20.0px"> </span><span style="font-size:20.0px">서치</span><span style="font-size:20.0px"> 알고리즘</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">시뮬레이티드</span><span style="font-size:20.0px"> </span><span style="font-size:20.0px">어닐링</span><span style="font-size:20.0px">, </span><span style="font-size:20.0px">유전 알고리즘 등</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 90쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:104.0px;top:124.0px">담금질 기법(Simulated Annealing)</p>
+<img class="pimg" src="../assets/l13/s090-1.png" alt="" style="left:141.1px;top:142.8px;width:745.3px;height:356.0px">
+    </div>
+  </section>
+  <!-- 원본 91쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:104.0px;top:124.0px">타부 탐색 알고리즘(Tabu search algorithm)</p>
+<img class="pimg" src="../assets/l13/s091-1.png" alt="" style="left:141.1px;top:142.8px;width:745.3px;height:356.0px">
+    </div>
+  </section>
+  <!-- 원본 92쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <p class="pcite">김모세 역(2021)</p>
+    <div class="pp">
+<p class="psub" style="left:128.3px;top:124.0px">유전 알고리즘(Genetic Algorithm)</p>
+<img class="pimg" src="../assets/l13/s092-1.png" alt="" style="left:483.0px;top:183.6px;width:377.1px;height:244.6px">
+<div class="ptx" style="left:163.8px;top:177.4px;width:321.3px">
+<p style="font-size:15.9px;line-height:1.80;padding-left:14.3px;margin-top:8.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:15.9px">자연 선택과 유전의 원리를 모방한 최적화 알고리즘</span></p>
+<p style="font-size:15.9px;line-height:1.80;padding-left:14.3px;margin-top:8.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:15.9px">여러 해</span><span style="font-size:15.9px">(</span><span style="font-size:15.9px">개체</span><span style="font-size:15.9px">)</span><span style="font-size:15.9px">로 구성된 집단</span><span style="font-size:15.9px">(population)</span><span style="font-size:15.9px">을 유지하며</span><span style="font-size:15.9px">, </span><span style="font-size:15.9px">세대를 거듭해 더 나은 해를 </span><span style="font-size:15.9px">진화시킴</span></p>
+<p style="font-size:15.9px;line-height:1.80;padding-left:14.3px;margin-top:8.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:15.9px">각 해의 품질은 적합도 함수</span><span style="font-size:15.9px">(fitness function)</span><span style="font-size:15.9px">로 평가</span></p>
+<p style="font-size:15.9px;line-height:1.80;padding-left:14.3px;margin-top:8.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:15.9px">선택</span><span style="font-size:15.9px">(selection), </span><span style="font-size:15.9px">교차</span><span style="font-size:15.9px">(crossover), </span><span style="font-size:15.9px">돌연변이</span><span style="font-size:15.9px">(mutation) </span><span style="font-size:15.9px">등의 연산을 반복하여 새로운 해를 생성</span></p>
+<p style="font-size:15.9px;line-height:1.80;padding-left:14.3px;margin-top:8.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:15.9px">점차적으로 집단 전체의 적합도가 높아지면서</span><span style="font-size:15.9px">, </span><span style="font-size:15.9px">전역 최적해에 근접하는 해를 발견</span></p>
+</div>
+<div class="ptx" style="left:532.0px;top:407.1px;width:103.7px">
+<p style="font-size:15.9px;line-height:1.20;padding-left:0.0px;margin-top:8.0px;text-align:center"><span style="font-size:15.9px">새로운 집단</span></p>
+</div>
+<div class="ptx" style="left:655.9px;top:160.3px;width:64.4px">
+<p style="font-size:15.9px;line-height:1.20;padding-left:0.0px;margin-top:8.0px;text-align:center"><span style="font-size:15.9px">반복</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 93쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <div class="pp">
+<p class="psub" style="left:50.3px;top:124.0px">이건학 등 (2010)</p>
+<div class="ptx" style="left:93.7px;top:189.3px;width:820.1px">
+<p style="font-size:19.4px;line-height:1.80;padding-left:17.5px;margin-top:9.7px"><span class="bu" style="left:0.0px">•</span><span style="font-size:19.4px">TSP</span><span style="font-size:19.4px">해결을 위한 방법으로 </span><span style="font-size:19.4px">Dantzig et al.(1954)</span><span style="font-size:19.4px">의 정수선형계획법이 소개된 이후</span><span style="font-size:19.4px">, </span><span style="font-size:19.4px">수리적 최적화 방법</span><span style="font-size:19.4px">, </span><span style="font-size:19.4px">개미군집 알고리즘</span><span style="font-size:19.4px">, </span><span style="font-size:19.4px">담금질 기법</span><span style="font-size:19.4px">, </span><span style="font-size:19.4px">타부</span><span style="font-size:19.4px"> 탐색 알고리즘</span><span style="font-size:19.4px">, </span><span style="font-size:19.4px">유전자 알고리즘 등의 메타 휴리스틱 외 다양한 형태의 휴리스틱 알고리즘이 개발되었다</span><span style="font-size:19.4px">.</span></p>
+</div>
+<div class="ptx" style="left:50.6px;top:319.9px;width:185.6px">
+<p style="font-size:23.3px;line-height:1.80;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:23.3px"> 박세진 등</span><span style="font-size:23.3px">(2022)</span></p>
+</div>
+<div class="ptx" style="left:93.7px;top:385.2px;width:810.7px">
+<p style="font-size:19.4px;line-height:1.80;padding-left:17.5px;margin-top:9.7px"><span class="bu" style="left:0.0px">•</span><span style="font-size:19.4px">VRP</span><span style="font-size:19.4px">모델은 문제의 크기가 증가할수록 최적해를 구하기 위한 계산 시간이 매우 커져 최적해를 찾기 어렵다</span><span style="font-size:19.4px">. </span><span style="font-size:19.4px">이를 해결하기 위해 다양한 형태의 휴리스틱 기법을 사용하여 최적해 또는 준 최적해를 찾는 경우가 많은데</span><span style="font-size:19.4px">, </span><span style="font-size:19.4px">대표적으로 </span><span style="font-size:19.4px">Savings</span><span style="font-size:19.4px">알고리즘이 있다</span><span style="font-size:19.4px">.</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 94쪽 -->
+  <section class="s-pp">
+    <h2>14. 공간 최적화 모델의 풀이</h2>
+    <div class="pp">
+<p class="psub" style="left:39.2px;top:124.0px">김지윤 and 이건학(2023)</p>
+<img class="pimg" src="../assets/l13/s094-1.png" alt="" style="left:38.4px;top:190.0px;width:887.6px;height:309.0px">
+    </div>
+  </section>
+  <!-- 원본 95쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">정확 기법에 기반한 최적화 solver</p>
+<img class="pimg" src="../assets/l13/s095-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:120.2px">
+    </div>
+  </section>
+  <!-- 원본 96쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:103.7px;top:124.0px">Cplex</p>
+<img class="pimg" src="../assets/l13/s096-1.png" alt="" style="left:140.9px;top:163.6px;width:746.7px;height:335.2px">
+    </div>
+  </section>
+  <!-- 원본 97쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">Gurobi</p>
+<img class="pimg" src="../assets/l13/s097-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:127.2px">
+    </div>
+  </section>
+  <!-- 원본 98쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:106.8px;top:124.0px">Gurobi</p>
+<img class="pimg" src="../assets/l13/s098-1.png" alt="" style="left:143.7px;top:146.5px;width:731.7px;height:352.4px">
+    </div>
+  </section>
+  <!-- 원본 99쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:55.4px;top:124.0px">Gurobi 회원 가입</p>
+<img class="pimg" src="../assets/l13/s099-1.png" alt="" style="left:97.3px;top:177.1px;width:831.7px;height:321.9px">
+    </div>
+  </section>
+  <!-- 원본 100쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:111.2px;top:124.0px">Gurobi 라이센스 취득</p>
+<img class="pimg" src="../assets/l13/s100-1.png" alt="" style="left:79.5px;top:171.8px;width:801.0px;height:327.1px">
+    </div>
+  </section>
+  <!-- 원본 101쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s101-1.png" alt="" style="left:9.8px;top:113.0px;width:940.4px;height:386.0px">
+    </div>
+  </section>
+  <!-- 원본 102쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">Gurobi 다운로드</p>
+<img class="pimg" src="../assets/l13/s102-1.png" alt="" style="left:10.1px;top:190.8px;width:464.8px;height:306.8px">
+<img class="pimg" src="../assets/l13/s102-2.png" alt="" style="left:485.1px;top:190.8px;width:464.8px;height:306.8px">
+    </div>
+  </section>
+  <!-- 원본 103쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s103-1.png" alt="" style="left:107.8px;top:155.9px;width:373.2px;height:292.2px">
+<img class="pimg" src="../assets/l13/s103-2.png" alt="" style="left:498.5px;top:155.9px;width:373.2px;height:292.2px">
+    </div>
+  </section>
+  <!-- 원본 104쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:86.7px;top:124.0px">라이센스 활성화</p>
+<img class="pimg" src="../assets/l13/s104-1.png" alt="" style="left:125.5px;top:182.8px;width:677.0px;height:316.0px">
+    </div>
+  </section>
+  <!-- 원본 105쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">Gurobi 설명서(모든 Api)</p>
+<img class="pimg" src="../assets/l13/s105-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:117.2px">
+    </div>
+  </section>
+  <!-- 원본 106쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">R을 활용한 Gurobi</p>
+<img class="pimg" src="../assets/l13/s106-1.png" alt="" style="left:81.6px;top:190.1px;width:856.9px;height:183.5px">
+    </div>
+  </section>
+  <!-- 원본 107쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:117.2px;top:124.0px">Murray and Church(2009), LSCP, 219쪽</p>
+<img class="pimg" src="../assets/l13/s107-1.png" alt="" style="left:153.0px;top:160.0px;width:620.0px;height:338.9px">
+    </div>
+  </section>
+  <!-- 원본 108쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s108-1.png" alt="" style="left:291.1px;top:113.3px;width:377.9px;height:385.5px">
+    </div>
+  </section>
+  <!-- 원본 109쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<p class="psub" style="left:114.1px;top:124.0px">Murray and Church(2009), MCLP, 221쪽</p>
+<img class="pimg" src="../assets/l13/s109-1.png" alt="" style="left:150.2px;top:172.2px;width:571.9px;height:326.7px">
+    </div>
+  </section>
+  <!-- 원본 110쪽 -->
+  <section class="s-pp">
+    <h2 class="long">15. 공간 최적화 모델 풀이를 위한 Gurobi 활용</h2>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s110-1.png" alt="" style="left:324.1px;top:114.0px;width:311.8px;height:384.0px">
+    </div>
+  </section>
+  <!-- 원본 111쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s111-1.jpg" alt="" style="left:248.7px;top:113.1px;width:462.6px;height:385.7px">
+    </div>
+  </section>
+  <!-- 원본 112쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<div class="ptx" style="left:57.3px;top:131.5px;width:855.5px">
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>① 한 줄 요약과 목표 </b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;한국지도학회지에 투고할 논문을 같이 쓰려고 해. 주제는 군산시 빈집 중에서 임대주택으로 전환하기에 적합한 후보지를 다목적 공간 최적화로 찾는 거야. 고용 접근성과 전환 비용을 동시에 고려하고, 가중치를 바꿔가면서 후보지가 어떻게 달라지는지 보는 게 핵심이야. 분량은 학회지 기준 10쪽 내외, 구성은 서론, 선행연구, 방법 및 데이터, 결과, 결론 다섯 장이야.“</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&nbsp;</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>② 문제의식 </b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;인구 감소와 고령화로 지방 중소도시 빈집이 늘고 있고, 2024년 기준 전국 13만 4천 호야. 정부는 2017년 빈집 특례법을 만들었고, 2025년에는 4개 부처 합동 빈집정비지원팀을 꾸렸어. 그런데 정비 속도가 발생 속도를 못 따라가. 그래서 빈집을 관리 대상이 아니라 지역 자원으로 봐야 한다는 게 출발점이야. 특히 임대주택 전환이 주거취약계층 지원과 인구 유지에 기여한다는 논리야. 문제는 &#x27;어떤 빈집부터 전환할 것인가&#x27;에 대한 공간적 의사결정 체계가 없다는 거야. 수요자는 입지가 좋아야 들어오고, 지자체는 비용을 따져야 하니까 단일 지표로는 안 되는 다기준 문제야.“</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&nbsp;</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>③ 선행연구와 차별성</b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;선행연구는 세 갈래로 묶을 거야. 빈집 발생 요인, 빈집 추정과 예측, 빈집 관리와 활용. 활용 연구는 커뮤니티 공간이나 예술인 주거 같은 가능성을 제시했지만, 어떤 빈집을 우선 전환할지 기준은 없어. 그다음 우선순위 설정 관점의 연구를 소개할 거야. Tatsukami et al.(2021)과 Mizutani et al.(2026)이 빈집 정책의 우선순위와 정량 분석의 중요성을 보여줬어. 방법론적으로는 두 편을 참고해. Garboden et al.(2024)은 볼티모어 철거 대상 선정에 정수계획법을 썼고, 진찬우·이건학(2015)은 행복주택 입지에 접근성과 경제성 다목적 최적화를 썼어. 우리 모형은 진찬우·이건학 모형을 응용한 거야. 차별점은 &#x27;철거&#x27;나 &#x27;지역 선별&#x27;이 아니라 &#x27;개별 빈집의 임대주택 전환&#x27;에 최적화를 적용했다는 거야. 참고문헌 목록은 내가 따로 줄게.&quot;</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 113쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<div class="ptx" style="left:57.3px;top:114.0px;width:855.5px">
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>④ 사례지</b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;군산은 기업 이전으로 생산가능인구가 줄면서 빈집이 계속 생겼고, 2024년 행안부 조사에서 기초지자체 중 빈집이 가장 많아. 게다가 &#x27;희망하우스 빈집재생사업&#x27;으로 빈집을 임대주택으로 바꾸는 정책이 실제로 있어서 정책 연계성이 좋아. 빈집이 한 채 빼고 전부 중심 시가지에 있어서 새만금이랑 도서 지역은 분석 범위에서 뺄 거야.“</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&nbsp;</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>⑤ 데이터</b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;데이터는 네 가지야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>빈집: 공공데이터포털의 2025년 8월 4일 기준 군산시 빈집 현황. 145채인데, 연면적이 빠진 7채를 제외해서 138채를 쓸 거야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>고용: SGIS 100m 격자 종사자 수. 분석 범위 안에 격자 4,121개, 종사자 11만 1,535명이야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>이동시간: 고용 격자 중심점에서 각 빈집까지 OSRM 자동차 최단시간. OD 행렬은 내가 로컬에서 뽑아서 파일로 줄게.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>비용: 부동산공시가격알리미의 개별공시지가에 건축물 면적을 곱해서 전환 비용으로 쓸 거야. 매입비의 대리변수라는 한계는 결론에서 밝힐 거고.“</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&nbsp;</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>⑥ 모형</b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;이진정수계획 모형이야. 결정변수 x_j는 빈집 j를 전환하면 1, 아니면 0.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>첫째 항: 선택된 빈집마다 모든 고용 격자까지의 &#x27;종사자 수 × 시간거리&#x27;를 합한 값. 실제 입주자의 직장은 모르니까, 고용 규모로 가중한 접근성을 빈집의 입지 특성으로 보는 거야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>둘째 항: 선택된 빈집의 전환 비용 합.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>두 항은 단위가 다르니까 빈집별 값으로 min-max 표준화한 다음, w × 접근성 + (1−w) × 비용을 최소화해.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>제약은 선택 개수가 정확히 p개인 것 하나야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">빈집이 138개뿐이라 휴리스틱 없이 Python에서 정확해로 풀 거야.&quot;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 114쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<div class="ptx" style="left:57.3px;top:131.5px;width:855.5px">
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>⑦ 실험 설계 </b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;w는 0부터 1까지 0.1 간격으로 11개 시나리오야. 연속값을 다 돌리는 건 불필요하다는 근거로 김지윤·이건학(2023)을 인용할 거야. p는 두 가지야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>p=3: 군산시 2026년 희망하우스 사업 계획 물량이 3채라서 현실 시나리오로 둬.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>p=10: 사업 확대를 가정해서 공간 분포를 보는 용도야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>강건성 확인용으로 p=4, 5도 보조로 돌려볼 거야.“</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&nbsp;</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>⑧ 산출물 </b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;표와 그림은 다섯 개로 생각하고 있어.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>표 1: w별·p별 두 항의 원자료 값. 표준화하기 전 값으로 보여줘.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>그림 1: 같은 내용을 이중축 꺾은선으로. 실선은 비용, 점선은 시간거리.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>그림 2: w=0, 0.2, … 1.0 여섯 개 지도. 종사자 격자 위에 p=3, p=10 선정 빈집을 표시하고 도심은 확대 인셋으로.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>표 2: w별 선정 빈집 목록. 빈집 코드는 w가 커지면서 처음 선택된 순서대로 A부터 붙여. 시청과 고속버스터미널까지 평균 네트워크 거리도 같이 넣어.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">•</span>표 3: 반복 선택된 주요 빈집의 표준화 값.&quot;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 115쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<div class="ptx" style="left:57.3px;top:131.5px;width:855.5px">
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>⑨ 해석 방향 </b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;해석에서 강조하고 싶은 건 다섯 가지야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">·</span>접근성과 비용 사이에 분명한 상충관계가 있다.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">·</span>w가 0에서 0.1로 갈 때 시간거리가 확 줄고, 그 뒤로는 거의 안 줄지만 비용은 계속 오른다. 그래서 w=0.1~0.2를 균형점으로 해석하고 싶어. 이 해석 방식도 김지윤·이건학(2023)과 연결할 거야.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">·</span>w=0이면 외곽 빈집이 뽑히는데, w&gt;0이면 도심으로 몰린다.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">·</span>여러 w에서 반복 선택되는 &#x27;강건 후보지&#x27;와 특정 구간에서만 뽑히는 &#x27;조건부 후보지&#x27;를 구분한다.</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><span class="bu" style="left:0.0px">·</span>후보지가 시청과 터미널 근처라는 건 빈집 문제가 도심에도 있다는 뜻이고, 이걸 컴팩트시티 정책과 연결해서 결론을 맺고 싶어.“</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&nbsp;</p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px"><b>⑩ 한계와 작업 방식 </b></p>
+<p style="font-size:14.0px;line-height:1.20;padding-left:0.0px">&quot;한계는 두 가지야. 하나는 비용이 공시지가 기반 대리변수라서 리모델링비나 사업 유형별 비용 구조를 반영하지 못한다는 것, 다른 하나는 대중교통, 교육 환경 같은 다른 정주 요인이 빠졌다는 거야. 작업 순서는 설계 정리, 코드, 결과 확인, 집필 순으로 가자. 문체는 학회지 국문 논문체로, 인용은 저자·연도 방식으로 해줘.&quot;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 116쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<p class="psub" style="left:54.0px;top:124.0px">빈집 문제</p>
+<img class="pimg" src="../assets/l13/s116-1.jpg" alt="" style="left:96.0px;top:161.7px;width:834.3px;height:337.3px">
+<img class="pimg" src="../assets/l13/s116-2.jpg" alt="" style="left:687.5px;top:123.0px;width:250.0px;height:374.0px">
+    </div>
+  </section>
+  <!-- 원본 117쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<p class="psub" style="left:121.0px;top:124.0px">빈집에 대한 정부의 대처</p>
+<img class="pimg" src="../assets/l13/s117-1.jpg" alt="" style="left:483.3px;top:178.0px;width:377.7px;height:241.5px">
+<div class="ptx" style="left:157.2px;top:178.5px;width:314.9px">
+<p style="font-size:16.2px;line-height:1.80;padding-left:14.6px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.2px">2018</span><span style="font-size:16.2px">년</span><span style="font-size:16.2px">: </span><span style="font-size:16.2px">빈집 및 </span><span style="font-size:16.2px">소규모주택</span><span style="font-size:16.2px"> 정비에 관한 특례법</span></p>
+<p style="font-size:16.2px;line-height:1.80;padding-left:14.6px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.2px">2025</span><span style="font-size:16.2px">년</span><span style="font-size:16.2px">: </span><span style="font-size:16.2px">범정부 </span><span style="font-size:16.2px">빈집정비</span><span style="font-size:16.2px"> 종합계획</span></p>
+<p style="font-size:16.2px;line-height:1.80;padding-left:14.6px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.2px">최근 빈집을 임대주택</span><span style="font-size:16.2px">, </span><span style="font-size:16.2px">펜션</span><span style="font-size:16.2px">, </span><span style="font-size:16.2px">주차장 등 다양한 기능으로 활용하고자 하는 시도가 이루어지고 있으며</span><span style="font-size:16.2px">, </span><span style="font-size:16.2px">이는 빈집을 지역 자원으로 활용할 수 있는 가능성을 보여줌</span></p>
+<p style="font-size:16.2px;line-height:1.80;padding-left:14.6px;margin-top:8.1px"><span class="bu" style="left:0.0px">•</span><span style="font-size:16.2px">특히</span><span style="font-size:16.2px">, </span><span style="font-size:16.2px">빈집을 임대주택으로 전환하는 정책은 주거취약계층의 주거 안정을 도모하고 지역 내 인구 유지에도 기여할 수 있어 가치가 큰 빈집 활용 방안으로 평가됨</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 118쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<p class="psub" style="left:38.0px;top:124.0px">연구 목적</p>
+<div class="ptx" style="left:82.6px;top:191.1px;width:863.6px">
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">빈집을 지역 자원으로 재해석하고 적극적으로 활용하려는 정책적 관점의 전환 필요</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">빈집을 임대주택으로 활용하기 위한 구체적인 방안을 제시하고자 함</span></p>
+<p style="font-size:20.0px;line-height:1.80;padding-left:18.0px;margin-top:10.0px"><span class="bu" style="left:0.0px">•</span><span style="font-size:20.0px">임대주택 전환을 위한 빈집 선정을 고용 접근성과 임대주택 전환 경제성을 결합한 공간 최적화 접근을 통해 빈집 활용 우선순위를 체계적으로 도출하고자함</span></p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 119쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<p class="psub" style="left:77.8px;top:124.0px">다목적 공간 최적화</p>
+<img class="pimg" src="../assets/l13/s119-1.png" alt="" style="left:117.5px;top:184.2px;width:787.7px;height:82.1px">
+<img class="pimg" src="../assets/l13/s119-2.png" alt="" style="left:114.0px;top:295.7px;width:518.2px;height:58.2px">
+<img class="pimg" src="../assets/l13/s119-3.png" alt="" style="left:159.8px;top:385.0px;width:182.9px;height:113.9px">
+<img class="pimg" src="../assets/l13/s119-4.png" alt="" style="left:663.2px;top:295.7px;width:251.0px;height:195.0px">
+    </div>
+  </section>
+  <!-- 원본 120쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s120-1.png" alt="" style="left:101.7px;top:113.1px;width:646.2px;height:385.7px">
+    </div>
+  </section>
+  <!-- 원본 121쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<img class="pimg" src="../assets/l13/s121-1.png" alt="" style="left:57.0px;top:113.0px;width:533.4px;height:379.6px">
+<img class="pimg" src="../assets/l13/s121-2.png" alt="" style="left:26.0px;top:176.7px;width:908.1px;height:322.2px">
+    </div>
+  </section>
+  <!-- 원본 122쪽 -->
+  <section class="s-pp">
+    <h2 class="long">16. 임대주택 전환을 위한 적정 빈집 후보지 탐색: 다목적 공간 최적화 접근</h2>
+    <p class="pcite">김아리 등(2026)</p>
+    <div class="pp">
+<p class="psub" style="left:109.2px;top:124.0px">가중치에 따른 임대주택 전환을 위한 최적 빈집</p>
+<img class="pimg" src="../assets/l13/s122-1.png" alt="" style="left:267.2px;top:163.7px;width:425.6px;height:335.2px">
+    </div>
+  </section>
+  <!-- 원본 123쪽 -->
+  <section class="s-pp">
+    <h2>참고 문헌</h2>
+    <div class="pp">
+<div class="ptx" style="left:107.1px;top:114.0px;width:755.4px;column-count:2;column-gap:13.7px">
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">김명진</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">김감영</span><span style="font-size:12.9px">, 2013, “</span><span style="font-size:12.9px">공간 최적화 기법을 이용한 국회의원 선거구 획정</span><span style="font-size:12.9px">: </span><span style="font-size:12.9px">용인시를 사례로</span><span style="font-size:12.9px">,” </span><span style="font-size:12.9px">대한지리학회지</span><span style="font-size:12.9px">, 48(3), 387-401.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">김모세</span><span style="font-size:12.9px"> 역</span><span style="font-size:12.9px">, 2021, </span><span style="font-size:12.9px">제대로 배우는 수학적 최적화</span><span style="font-size:12.9px">, </span><span style="font-size:12.9px">한빛미디어</span><span style="font-size:12.9px">.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">김아리</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">권규상</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">김지우</span><span style="font-size:12.9px">, 2026, “</span><span style="font-size:12.9px">임대주택 전환을 위한 적정 빈집 후보지 탐색</span><span style="font-size:12.9px">: </span><span style="font-size:12.9px">다목적 공간 최적화 접근</span><span style="font-size:12.9px">,” </span><span style="font-size:12.9px">한국지도학회지</span><span style="font-size:12.9px">, 26(2</span><span style="font-size:12.9px">), 27-38</span><span style="font-size:12.9px">.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">김지우</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">이건학</span><span style="font-size:12.9px">, 2018, “</span><span style="font-size:12.9px">도서 의료 취약 지역의 공공 의료 서비스 개선을 위한 병원선 서비스 권역 설정 및 방문 경로 최적화</span><span style="font-size:12.9px">,” </span><span style="font-size:12.9px">대한지리학회지</span><span style="font-size:12.9px">, 53(5), 789-803.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">김지윤</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">이건학</span><span style="font-size:12.9px">, 2023, “</span><span style="font-size:12.9px">공간 최적화 방법을 이용한 서울시 소규모 노인복지센터의 최적 입지 연구</span><span style="font-size:12.9px">: </span><span style="font-size:12.9px">공간 효율성과 형평성을 고려한 다목적 최적화 접근</span><span style="font-size:12.9px">,” </span><span style="font-size:12.9px">한국지도학회지</span><span style="font-size:12.9px">, 23(3), 33-53.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">김지윤</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">최예은</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">김선웅</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">이건학</span><span style="font-size:12.9px">, 2023, “MCLP </span><span style="font-size:12.9px">모델을 이용한 서울시 안심귀가 서비스의 만남 거점 최적화</span><span style="font-size:12.9px">,” </span><span style="font-size:12.9px">한국도시지리학회지</span><span style="font-size:12.9px">, 26(1), 133-148.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">박세진</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">리화</span><span style="font-size:12.9px">•</span><span style="font-size:12.9px">이건학</span><span style="font-size:12.9px">, 2022,  </span><span style="font-size:12.9px">차량경로문제 </span><span style="font-size:12.9px">(VRP) </span><span style="font-size:12.9px">를 활용한 이동 도서관 경로 최적화 모델링</span><span style="font-size:12.9px">. </span><span style="font-size:12.9px">한국지도학회지</span><span style="font-size:12.9px">, 22(3), 25-36.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px">&nbsp;</p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px">&nbsp;</p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px">&nbsp;</p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">이건학</span><span style="font-size:12.9px">, 2018, “</span><span style="font-size:12.9px">공공 </span><span style="font-size:12.9px">CCTV </span><span style="font-size:12.9px">의 공간 분포 특성과 가시 </span><span style="font-size:12.9px">커버리지에</span><span style="font-size:12.9px"> 기반한 최적 입지</span><span style="font-size:12.9px">,” </span><span style="font-size:12.9px">대한지리학회지</span><span style="font-size:12.9px">, 53(3), 405-425.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">이건학</span><span style="font-size:12.9px"> • </span><span style="font-size:12.9px">신정엽</span><span style="font-size:12.9px"> • </span><span style="font-size:12.9px">김감영</span><span style="font-size:12.9px"> • </span><span style="font-size:12.9px">조대헌</span><span style="font-size:12.9px">, 2010, “</span><span style="font-size:12.9px">방문보건서비스의 효율적 운영을 위한 방문경로 최적화 연구</span><span style="font-size:12.9px">,” </span><span style="font-size:12.9px">한국도시지리학회지</span><span style="font-size:12.9px">, 13(1), 1-16.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">Church, R. and Murray, A. T., 2009, Business site selection, location analysis, and GIS, Hoboken, NJ: John Wiley &amp; Sons.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">Hillier, F. S. and Lieberman, G. J., 2015, Introduction to operations research, McGraw-Hill.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">Murray, A. T., 2022, Spatial optimization, Handbook of spatial analysis in the social sciences, 223-244.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">Tong, D. and Murray, A. T., 2012, Spatial Optimization in Geography, </span><span style="font-size:12.9px"><i>Annals of the Association of American Geographers</i></span><span style="font-size:12.9px">, 102(6), 1290–1309.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px"><span style="font-size:12.9px">Xiao, N. and Murray, A. T., 2019, Spatial optimization for land acquisition problems: A review of models, solution methods, and GIS support, </span><span style="font-size:12.9px"><i>Transactions in GIS</i></span><span style="font-size:12.9px">, 23(4), 645-671.</span></p>
+<p style="font-size:12.9px;line-height:1.20;padding-left:45.6px;margin-top:8.0px">&nbsp;</p>
+</div>
+    </div>
+  </section>
+  <!-- 원본 124쪽 -->
+  <section class="s-closing">
+    <p class="qa">Comments &amp; Questions</p>
+    <div class="qa-rule"></div>
+  </section>
+
+
+</div></div>
+
+<script src="../../_shared/vendor/reveal/reveal.js"></script>
+<script src="../../_shared/vendor/reveal/plugin/notes.js"></script>
+<script src="../../_shared/vendor/reveal/plugin/math.js"></script>
+<script src="../../_shared/js/deck-init.js"></script>
+</body>
+</html>
